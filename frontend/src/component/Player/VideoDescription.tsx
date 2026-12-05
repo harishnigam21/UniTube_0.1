@@ -15,7 +15,7 @@ export default function VideoDescription({
   const [showMore, setShowMore] = useState(false);
 
   return (
-    <article className="flex flex-col gap-2 bg-border rounded-xl p-4 text-sm">
+    <article className="watch-description flex flex-col gap-2 rounded-xl p-4 text-sm">
       <p className="font-medium flex gap-2">
         <span>{millifyNum(views)} views</span>
         <span>{postedAt?.slice(0, 10)}</span>

@@ -1,5 +1,5 @@
 import type { VideoSummary } from "@/types";
-import { backendHost } from "@/config";
+import { backendHost, stillThumbnailUrl } from "@/config";
 import { HiDotsVertical } from "react-icons/hi";
 import { getDaysBetween } from "../../utils/getDate";
 import { millifyNum } from "../../utils/millify";
@@ -44,7 +44,7 @@ const Video = memo(function Video({ vid, type, handleNewMessage }: { vid: VideoS
     >
       <Link to={`/watch?v=${vid._id}`} className="relative overflow-hidden">
         <img
-          src={`${backendHost}/${vid.thumbnail}`}
+          src={stillThumbnailUrl(vid.thumbnail)}
           alt={`thumbnail for video`}
           className="w-full rounded-xl object-cover object-center aspect-video"
         />
@@ -112,15 +112,8 @@ const Video = memo(function Video({ vid, type, handleNewMessage }: { vid: VideoS
         </div>
       </article>
 
-      <div className="absolute rounded-xl inset-0 overflow-hidden  w-full h-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 -z-1 text-2xl">
-        <img
-          src={`${backendHost}/${vid.thumbnail}`}
-          alt="backdrop"
-          className="w-full h-full blur-[200px] aspect-video"
-        />
-      </div>
       {loading && (
-        <div className="absolute bg-bgprimary/80 w-full h-full flex items-center justify-self-center">
+        <div className="card-loading-overlay" role="status" aria-label="Updating video">
           <Loading />
         </div>
       )}

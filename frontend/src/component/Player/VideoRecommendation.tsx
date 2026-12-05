@@ -1,6 +1,7 @@
 import Link from "next/link";
+import PageSkeleton from "../other/PageSkeleton";
 import { useEffect, useState } from "react";
-import { backendHost } from "@/config";
+import { stillThumbnailUrl } from "@/config";
 import useApi from "@/hooks/Api";
 import { selectRecommendations } from "@/store/Selectors/videoSelectors";
 import { useAppSelector } from "@/store/hooks";
@@ -9,7 +10,7 @@ import type { VideoFeed, VideoSummary } from "@/types";
 export default function VideoRecommendation({ id, tags }: { id: string; tags?: string[] }) {
   const recommendations = useAppSelector((state) => selectRecommendations(state, tags, id));
   const [fallback, setFallback] = useState<VideoSummary[]>([]);
-  const { sendRequest } = useApi();
+  const { data, error, sendRequest } = useApi();
   const hasRecommendations = recommendations.length > 0;
 
   useEffect(() => {
@@ -22,13 +23,16 @@ export default function VideoRecommendation({ id, tags }: { id: string; tags?: s
   }, [hasRecommendations, sendRequest]);
 
   const items = hasRecommendations ? recommendations : fallback.filter((video) => video._id !== id);
+  if (!hasRecommendations && data === null && !error) {
+    return <aside className="watch-recommendations" aria-label="Recommended videos"><h2>Up next</h2><PageSkeleton layout="recommendations" label="Loading recommendations" /></aside>;
+  }
   if (!items.length) return null;
 
   return <aside className="watch-recommendations" aria-label="Recommended videos">
     <h2>Up next</h2>
     {items.map((video) => <Link key={video._id} href={"/watch?v=" + encodeURIComponent(video._id)}>
       <div className="feed-thumbnail">
-        {video.thumbnail && <img src={backendHost + "/" + video.thumbnail} alt="" loading="lazy" />}
+        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" />}
         {video.duration && <span className="duration">{video.duration}</span>}
       </div>
       <div><strong>{video.title}</strong><p>{video.channel_id?.channelName}</p></div>

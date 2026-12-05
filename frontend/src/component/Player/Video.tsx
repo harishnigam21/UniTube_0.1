@@ -9,10 +9,10 @@ import VideoPlayer from "./VideoPlayer";
 import VideoRecommendation from "./VideoRecommendation";
 import { setSelectedItem } from "../../store/Slices/videoSlice";
 import useApi from "../../hooks/Api";
-import Loading from "../other/Loading";
+import PageSkeleton from "../other/PageSkeleton";
 export default function Video() {
   const dispatch = useDispatch();
-  const { loading, sendRequest } = useApi();
+  const { error, loading, sendRequest } = useApi();
   const { setSidebarToggle, handleNewMessage } = usePageContext();
   const VideoInfo = useSelector((store) => store.videos.selectedItem);
   const searchParams = useSearchParams();
@@ -22,7 +22,7 @@ export default function Video() {
   useEffect(() => {
     if (!videoId) return;
     let active = true;
-    sendRequest(`post/${videoId}`, "GET").then((result) => {
+    sendRequest(`post/${encodeURIComponent(videoId)}`, "GET").then((result) => {
       const data = result?.data;
       if (active && result.success) {
         dispatch(
@@ -42,21 +42,17 @@ export default function Video() {
 
   if (!videoId) return <p className="feed-empty">Choose a video to start watching.</p>;
 
-  // This component is parent and created children component to handle this components better
+  if (error) return <p className="feed-empty" role="alert">{error}</p>;
   return (loading || !VideoInfo) ? (
-    <div className="flex w-screen h-screen justify-center items-center">
-      <Loading />
-    </div>
+    <PageSkeleton layout="watch" label="Loading video" />
   ) : (
-    <section className="watch-page w-full text-text flex flex-col gap-4">
-      {/* THE ACTUAL VIDEO */}
-      <VideoPlayer key={videoId} url={VideoInfo.videoURL} poster={VideoInfo.thumbnail} />
-
-      <article className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-4 text-text px-5">
-        <article className="flex flex-col gap-4 justify-center self-start w-full">
-          <strong className="text-xl">{VideoInfo.title}</strong>
+    <section className="watch-page">
+      <article className="watch-layout">
+        <article className="watch-main">
+          <VideoPlayer key={videoId} url={VideoInfo.videoURL} poster={VideoInfo.thumbnail} />
+          <h1 className="watch-title">{VideoInfo.title}</h1>
           {/* like, dislike, subscribe and others.... */}
-          <VideoInteractiveBar
+          <VideoInteractiveBar key={VideoInfo._id}
             postid={VideoInfo._id}
             channelid={VideoInfo.channel_id?._id}
             channelPicture={VideoInfo.channel_id?.channelPicture}

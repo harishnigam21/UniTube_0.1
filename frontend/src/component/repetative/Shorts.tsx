@@ -1,5 +1,5 @@
 import type { VideoSummary } from "@/types";
-import { backendHost } from "@/config";
+import { stillThumbnailUrl } from "@/config";
 import { HiDotsVertical } from "react-icons/hi";
 import { millifyNum } from "../../utils/millify";
 import { Link } from "@/navigation";
@@ -43,7 +43,7 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
     >
       <Link to={`/watch?v=${srt._id}`} className="relative overflow-hidden">
         <img
-          src={`${backendHost}/${srt.thumbnail}`}
+          src={stillThumbnailUrl(srt.thumbnail)}
           alt={`thumbnail for short`}
           className="w-full h-full object-cover rounded-xl"
         />
@@ -99,15 +99,8 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
         </div>
       </article>
 
-      <div className="absolute rounded-xl inset-0 overflow-hidden  w-full h-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 -z-1 text-2xl">
-        <img
-          src={`${backendHost}/${srt.thumbnail}`}
-          alt="backdrop"
-          className="w-full h-full blur-[200px]"
-        />
-      </div>
       {loading && (
-        <div className="absolute bg-bgprimary/80 w-full h-full flex items-center justify-self-center">
+        <div className="card-loading-overlay" role="status" aria-label="Updating short">
           <Loading />
         </div>
       )}

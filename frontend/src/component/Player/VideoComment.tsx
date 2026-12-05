@@ -5,11 +5,11 @@ import { millifyNum } from "../../utils/millify";
 import Comment from "../common/Comment";
 import PostComment from "../common/PostComment";
 import { setSelectedItemComment } from "../../store/Slices/videoSlice";
-import Loading from "../other/Loading";
+import PageSkeleton from "../other/PageSkeleton";
 import useApi from "../../hooks/Api";
 
 export default function VideoComment({ postid, handleNewMessage }: { postid: string; handleNewMessage: (message: string) => void }) {
-  const { loading, sendRequest } = useApi();
+  const { data, error, loading, sendRequest } = useApi();
   const [toggleReply, setToggleReply] = useState(false);
   const comments = useSelector((store) => store.videos.selectedItemComment); //getting comment from store, where comments are assigned on page load using useEffect
   const dispatch = useDispatch();
@@ -23,16 +23,15 @@ export default function VideoComment({ postid, handleNewMessage }: { postid: str
     });
   }, [postid, dispatch, sendRequest]);
   //All comment are mapped with Comment component and to post used postcomment component
-  return loading ? (
-    <div className="flex w-screen h-screen justify-center items-center">
-      <Loading />
-    </div>
+  if (error) return <p className="feed-empty" role="alert">{error}</p>;
+  return loading || data === null ? (
+    <PageSkeleton layout="comments" label="Loading comments" />
   ) : (
     <article className="flex flex-col gap-8">
       <div className="flex gap-4">
-        <strong className="text-xl">
+        <h2 className="section-title">
           {millifyNum(comments.length)} Comments
-        </strong>
+        </h2>
       </div>
       {/* Post Comment */}
       <article>
