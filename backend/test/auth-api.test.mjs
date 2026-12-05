@@ -67,7 +67,7 @@ test("session renewal, revoked access, and protected route coverage", async (t) 
   const expired = jwt.sign({ id, session: refreshToken }, accessKey, { expiresIn: -1 });
   const protectedRoutes = [
     ["GET", "/posts"], ["GET", "/post/" + id], ["DELETE", "/post/" + id], ["PATCH", "/post/" + id],
-    ["POST", "/create_post"], ["GET", "/my_channels"], ["GET", "/channel/@demo"],
+    ["POST", "/create_post"], ["GET", "/post-jobs/" + id], ["GET", "/my_channels"], ["GET", "/channel/@demo"],
     ["POST", "/create_channel"], ["DELETE", "/delete_channel/" + id], ["PATCH", "/update_channel/" + id],
     ["PATCH", "/new_subscriber/" + id], ["GET", "/validatehandler/@demo"],
     ["GET", "/comment/" + id], ["POST", "/comment/" + id], ["PATCH", "/comment/" + id], ["DELETE", "/comment/" + id],

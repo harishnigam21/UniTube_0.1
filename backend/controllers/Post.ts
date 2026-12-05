@@ -1,13 +1,12 @@
 import { discardUploads, removeUpload } from "../utils/uploadFiles.js";
 import { deletePostRelated } from "../utils/deleteRelated.js";
 import type { Request, Response } from "express";
-import { getVideoDurationInSeconds } from "get-video-duration";
+import { InvalidVideo, processVideo } from "../jobs/processVideo.js";
+import { videoQueue, videoQueueEnabled, videoJobStatus, type VideoJob } from "../jobs/videoQueue.js";
+import { videoTicket } from "../jobs/videoSocket.js";
 import Post from "../models/Post.js";
 import mongoose from "mongoose";
 import Channel from "../models/Channel.js";
-import { getNextDate } from "../utils/getDate.js";
-import formatDuration from "../utils/getTime.js";
-import fs from "fs";
 //TODO: Add views functionality and video public, private property, for this you have to update model and then in controller
 
 //This controller  provides the post based on id, which is provided in req.params, aggregation is used to join tables and take out mix fields that will be required.
@@ -171,67 +170,61 @@ export const getMorePost = async (req: Request, res: Response) => {
 };
 
 export const createPost = async (req: Request, res: Response) => {
-  const { channel_id, title, type, category, tags, description, details } =
-    req.body;
+  const { channel_id, title, type, category, tags, description, details } = req.body;
   const files = Array.isArray(req.files) ? undefined : req.files;
-  const thumbnail = files?.thumbnail
-    ? files.thumbnail[0].path.replace(/\\/g, "/")
-    : null;
-  const videoURL = files?.videoURL
-    ? files.videoURL[0].path.replace(/\\/g, "/")
-    : null;
-  const removeUploads = () => Promise.allSettled(
-    [thumbnail, videoURL].filter((file): file is string => Boolean(file)).map((file) => fs.promises.unlink(file)),
-  );
+  const thumbnail = files?.thumbnail?.[0]?.path.replace(/\\/g, "/");
+  const videoURL = files?.videoURL?.[0]?.path.replace(/\\/g, "/");
   if (!thumbnail || !videoURL) {
-    await removeUploads();
-    return res.status(422).json({ message: "Thumbnail and video are required" });
+    await discardUploads(req);
+    return res.status(422).json({ message: "Thumbnail and video are required." });
   }
   try {
-    const channel = await Channel.findOne({
-      _id: channel_id,
-      user_id: req.user.id,
-    });
-    if (!channel) {
-      await removeUploads();
-      console.warn(
-        `${req.user.id} is trying to create post on unknown channel`,
-      );
-      return res.status(404).json({ message: "Channel not Found" });
+    if (!await Channel.exists({ _id: channel_id, user_id: req.user.id })) {
+      await discardUploads(req);
+      return res.status(404).json({ message: "Channel not found." });
     }
-    let durationInSeconds;
-    try {
-      durationInSeconds = Math.floor(await getVideoDurationInSeconds(videoURL));
-    } catch {
-      await removeUploads();
-      console.warn("Unable to fetch video duration");
-      return res.status(400).json({
-        message: "Unable to fetch video duration",
-      });
-    }
-    await Post.create({
-      user_id: req.user.id,
-      channel_id,
-      title: title.trim(),
-      type: type.toLowerCase(),
-      category: category.trim().toLowerCase(),
-      tags,
-      thumbnail,
-      videoURL,
-      postedAt: getNextDate(),
-      duration: formatDuration(durationInSeconds),
-      description,
-      details,
-    });
-    console.log(`${req.user.email} created new post`);
-    return res.status(201).json({
-      message: "Successfully created new post",
-    });
   } catch (error) {
-    await removeUploads();
-    console.error("Error from createPost controller : ", error);
-    return res.status(500).json({ message: "Internal Server Error" });
+    await discardUploads(req);
+    throw error;
   }
+
+  const postId = new mongoose.Types.ObjectId().toHexString();
+  const data: VideoJob = {
+    postId, user_id: req.user.id, channel_id, title: title.trim(), type: type.toLowerCase(),
+    category: category.trim().toLowerCase(), tags, thumbnail, videoURL, description, details,
+  };
+  if (!videoQueueEnabled) {
+    try {
+      await processVideo(data);
+      return res.status(201).json({ message: "Video published.", postId });
+    } catch (error) {
+      if (error instanceof InvalidVideo) return res.status(422).json({ message: error.message });
+      throw error;
+    }
+  }
+
+  const ticket = videoTicket(postId, req.user.id);
+  try {
+    await videoQueue().add("publish", data, {
+      jobId: postId,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2000 },
+      removeOnComplete: { age: 86400, count: 5000 },
+      removeOnFail: { age: 604800, count: 5000 },
+    });
+    return res.status(202).json({ message: "Upload received. Processing video.", jobId: postId, ticket });
+  } catch (error) {
+    // Redis may have accepted the job before a connection error. Retain its input for recovery.
+    console.error("Video enqueue failed:", error instanceof Error ? error.name : "UnknownError");
+    return res.status(503).json({ message: "Could not confirm processing. Check your channel before uploading again." });
+  }
+};
+
+export const getVideoJob = async (req: Request, res: Response) => {
+  if (!videoQueueEnabled) return res.status(404).json({ message: "Video job not found." });
+  const status = await videoJobStatus(String(req.params.id));
+  if (!status || status.owner !== req.user.id) return res.status(404).json({ message: "Video job not found." });
+  return res.json({ state: status.state });
 };
 export const updatePost = async (req: Request, res: Response) => {
   const input = req.body ?? {};

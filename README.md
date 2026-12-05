@@ -12,6 +12,14 @@ The feed and channel queries use compound indexes declared in the models. Apply 
 
 Run `npm test` separately in `backend` and `frontend` for session and retry regression tests.
 
+## Background video processing
+
+Set `PROJECT_NAME=UniTube` and `REDIS_URL=redis://localhost:6379` in `backend/.env` to enable the BullMQ queue. Every queue key and event stream uses the project prefix, for example `UniTube:video-processing:wait`. Pick a distinct project name for each environment sharing Redis.
+
+Build and run the API, then run `npm run worker` in a separate terminal from `backend`. The API and worker need the same Redis, MongoDB, and shared `backend/uploads` directory. Use persistent Redis with the `noeviction` policy. When Redis is unset, uploads are processed inline.
+
+Uploads return a job ID while processing. The app receives updates through `/ws/video-jobs` and falls back to polling if the connection is unavailable. If the API is behind a reverse proxy, forward WebSocket upgrades on this path.
+
 ## Run locally
 
 Use Node.js 22 or newer. Install dependencies with `npm ci` in each of the `backend` and `frontend` directories.

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { backendHost } from "@/config";
 import type { ChannelSummary } from "@/types";
 import { IoCloudUpload, IoEnterSharp } from "react-icons/io5";
 import { MdDelete } from "react-icons/md";
@@ -13,7 +14,7 @@ import useApi from "../../hooks/Api";
 import Loading from "../other/Loading";
 import { useAppSelector as useSelector } from "@/store/hooks";
 export default function CreatePost() {
-  const { setSidebarToggle } = usePageContext();
+  const { setSidebarToggle, handleNewMessage } = usePageContext();
   const { loading, sendRequest } = useApi(); //custom hook, using loading to manage loading between api calls and sendRequest function to make api call
   const navigate = useNavigate();
   //store message to show user
@@ -73,6 +74,16 @@ export default function CreatePost() {
     thumbnail: dummyUpload,
     video: dummyUpload,
   });
+  useEffect(() => {
+    const url = preview.thumbnail;
+    return () => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); };
+  }, [preview.thumbnail]);
+
+  useEffect(() => {
+    const url = preview.video.split("#")[0];
+    return () => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); };
+  }, [preview.video]);
+
   //form field validation
   const validateData = () => {
     // Title
@@ -121,14 +132,68 @@ export default function CreatePost() {
     setSidebarToggle((prev) => ({ ...prev, type: "type2", status: false }));
   }, [setSidebarToggle]);
   
-  //send request to create post only after validation completed
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    // Only proceed if validateData returns TRUE
-    if (!validateData() || !postInfo.channel_id) {
-      return; // Stop the function here
+  const [pendingJob, setPendingJob] = useState<{ id: string; ticket: string; destination: string } | null>(null);
+  const [jobState, setJobState] = useState("queued");
+
+  useEffect(() => {
+    if (!pendingJob) return;
+    const { id, ticket, destination } = pendingJob;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let socket: WebSocket | undefined;
+
+    function update(state: string) {
+      if (!active) return;
+      if (state === "queued" || state === "processing") setJobState(state);
+      if (state !== "completed" && state !== "failed") return;
+      active = false;
+      setPendingJob(null);
+      if (state === "completed") {
+        handleNewMessage("Video published.");
+        navigate(destination, { replace: true });
+      } else {
+        setShowInfo({ status: true, color: "red", message: "Video processing failed. Check the file and try again." });
+      }
     }
+
+    async function poll() {
+      if (!active) return;
+      const result = await sendRequest<{ state: string }>("post-jobs/" + id, "GET", null, {}, false);
+      if (!active) return;
+      if (result.success) update(result.data.state);
+      else if (result.status === 401 || result.status === 404) {
+        active = false;
+        setPendingJob(null);
+        setShowInfo({ status: true, color: "red", message: "Video status is unavailable. Check your channel before uploading again." });
+        return;
+      }
+      if (active) timer = setTimeout(poll, socket?.readyState === WebSocket.OPEN ? 15000 : 2500);
+    }
+
+    try {
+      const endpoint = new URL(backendHost + "/ws/video-jobs");
+      endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(endpoint);
+      socket.onopen = () => socket?.send(ticket);
+      socket.onmessage = ({ data }) => {
+        try { update(JSON.parse(String(data)).state); } catch { /* Keep polling if a status frame is invalid. */ }
+      };
+    } catch {
+      // HTTP status checks work even when the network blocks WebSockets.
+    }
+    timer = setTimeout(poll, 2500);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      socket?.close();
+    };
+  }, [handleNewMessage, navigate, pendingJob, sendRequest]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading || pendingJob || !validateData() || !postInfo.channel_id) return;
     const handler = channel?.find((item) => item._id === postInfo.channel_id)?.channelHandler;
+    const destination = handler ? "/channel/" + encodeURIComponent(handler) : "/";
     const data = new FormData();
     data.append("channel_id", postInfo.channel_id);
     data.append("title", postInfo.title);
@@ -139,33 +204,19 @@ export default function CreatePost() {
     data.append("videoURL", postInfo.videoURL);
     data.append("description", postInfo.description);
     data.append("details", JSON.stringify(postInfo.details));
-    await sendRequest("create_post", "POST", data)
-      .then((result) => {
-        const data = result?.data;
-        showInfoFunc(result.success ? "green" : "red", data?.message ?? result.error);
-        if (result && result.success) {
-          setPostInfo({
-            channel_id: "",
-            title: "",
-            type: "",
-            category: "",
-            tags: [],
-            thumbnail: "",
-            videoURL: "",
-            description: "",
-            details: {} as Record<string, string>,
-          });
-          setPreview({ thumbnail: dummyUpload, video: dummyUpload });
-          setTimeout(() => {
-            navigate(handler ? "/channel/" + encodeURIComponent(handler) : "/", { replace: true });
-          }, 2000);
-        }
-      })
-      .finally(() => {
-        URL.revokeObjectURL(preview.thumbnail);
-        URL.revokeObjectURL(preview.video);
-      });
-  };
+    const result = await sendRequest<{ message: string; jobId?: string; ticket?: string }>("create_post", "POST", data, {}, false);
+    if (!result.success) {
+      showInfoFunc("red", result.error);
+      return;
+    }
+    if (result.data.jobId && result.data.ticket) {
+      setJobState("queued");
+      setPendingJob({ id: result.data.jobId, ticket: result.data.ticket, destination });
+    } else {
+      handleNewMessage(result.data.message);
+      navigate(destination, { replace: true });
+    }
+  }
   // Form with field required to create a new post, input used like text,file,radio. and onchange their respective changes to target value
   if (!signedIn) return <div className="feed-empty"><h1>Sign in to upload</h1><Link href="/login" className="action-button">Sign in</Link></div>;
   if (channelError) return <p className="feed-empty" role="alert">Unable to load your channels.</p>;
@@ -559,6 +610,7 @@ export default function CreatePost() {
           />
         </article>
         {/*backend information handler */}
+        {pendingJob && <p role="status" className="text-center">{jobState === "processing" ? "Processing video…" : "Video queued for processing…"}</p>}
         {showInfo.status && (
           <p className={`text-center font-bold text-${showInfo.color}-500`}>
             {showInfo.message}
@@ -575,9 +627,10 @@ export default function CreatePost() {
           </button>
           <button
             type="submit"
+            disabled={loading || Boolean(pendingJob)}
             className="flex items-center justify-center gap-2 font-medium py-2 px-6 rounded-md border border-border self-center shadow-[0.1px_0.1px_10px_0.1px_#222222_inset] icon"
           >
-            <p>Submit</p>
+            <p>{pendingJob ? "Processing" : "Submit"}</p>
             {loading && (
               <p className="w-5 aspect-square rounded-full border-2 border-l-bgprimary border-r-primary border-b-secondary border-t-bgprimary animate-[spin_0.3s_linear_infinite]"></p>
             )}
