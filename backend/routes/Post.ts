@@ -74,7 +74,7 @@ function validatePostBody(create: boolean): RequestHandler {
 }
 
 const validateFeed: RequestHandler = (req, res, next) => {
-  const { cursor, category, type, q, limit, channel } = req.query;
+  const { cursor, category, type, q, limit, channel, personalized } = req.query;
   const reject = (message: string) => res.status(400).json({ message });
   if (cursor !== undefined) {
     const [timestamp, id, extra] = typeof cursor === "string" && cursor.length <= 80 ? cursor.split("|") : [];
@@ -87,6 +87,7 @@ const validateFeed: RequestHandler = (req, res, next) => {
   }
   if (type !== undefined && (typeof type !== "string" || !(postTypes.has(type) || type === "live" || type === "post"))) return reject("Invalid post type.");
   if (category !== undefined && (typeof category !== "string" || category.length > 80)) return reject("Invalid category.");
+  if (personalized !== undefined && personalized !== "1") return reject("Invalid personalization flag.");
   if (q !== undefined && (typeof q !== "string" || q.length > 150)) return reject("Search must be at most 150 characters.");
   next();
 };

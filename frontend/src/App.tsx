@@ -34,6 +34,7 @@ export default function App({ children }: { children: ReactNode }) {
   const [sidebar, setSidebarToggle] = useState<SidebarState>({ status: true, type: "type1" });
   const [navOverride, setNavOverride] = useState<{ path: string; open: boolean }>();
   const [hideHeader, setHideHeader] = useState(false);
+  const [sidebarCompacted, setSidebarCompacted] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
   const [message, handleNewMessage] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">();
@@ -44,7 +45,7 @@ export default function App({ children }: { children: ReactNode }) {
     : sidebar.status && desktop;
   const drawerOpen = navOpen && !desktop;
   const manuallyOpened = navOverride?.path === pathname && navOverride.open;
-  const compactSidebar = desktop && navOpen && hideHeader;
+  const compactSidebar = desktop && navOpen && sidebarCompacted && !manuallyOpened;
   const type = params.get("type");
   const categories = useAppSelector((state) => state.videos.itemsCategories);
 
@@ -96,6 +97,7 @@ export default function App({ children }: { children: ReactNode }) {
   useOutsideClick({ container: accountMenu, enabled: signedIn, onOutside: closeAccountMenu });
 
   useEffect(() => setSearch(params.get("q") ?? ""), [params]);
+  useEffect(() => setSidebarCompacted(false), [pathname]);
 
   useEffect(() => {
     setHideHeader(false);
@@ -120,7 +122,10 @@ export default function App({ children }: { children: ReactNode }) {
           setHideHeader(false);
           movement = 0;
         } else if (movement >= 7) {
-          if (position >= (header.current?.offsetHeight ?? 0) && !header.current?.querySelector(":focus-visible")) setHideHeader(true);
+          if (position >= (header.current?.offsetHeight ?? 0) && !header.current?.querySelector(":focus-visible")) {
+            setHideHeader(true);
+            if (desktop) setSidebarCompacted(true);
+          }
           movement = 0;
         }
       });
@@ -130,7 +135,7 @@ export default function App({ children }: { children: ReactNode }) {
       window.removeEventListener("scroll", observe);
       cancelAnimationFrame(frame);
     };
-  }, [closeDrawer, drawerOpen, pathname]);
+  }, [closeDrawer, desktop, drawerOpen, pathname]);
 
   useEffect(() => {
     if (!drawerOpen && !manuallyOpened) return;
@@ -166,7 +171,7 @@ export default function App({ children }: { children: ReactNode }) {
     <PageContext.Provider value={{ screenSize, setSidebarToggle, setShowCategory, handleNewMessage }}>
       <header ref={header} className="app-header" data-hidden={hideHeader && !drawerOpen} onFocusCapture={() => setHideHeader(false)}>
         <div className="app-brand">
-          <button ref={menuButton} type="button" className="icon-button menu-toggle" aria-label={navOpen ? "Close navigation" : "Open navigation"} aria-expanded={navOpen} aria-controls="main-navigation" onClick={() => setNavOverride({ path: pathname, open: !navOpen })}>{drawerOpen ? <X size={21} /> : <Menu size={21} />}</button>
+          <button ref={menuButton} type="button" className="icon-button menu-toggle" aria-label={compactSidebar ? "Expand navigation" : navOpen ? "Close navigation" : "Open navigation"} aria-expanded={navOpen && !compactSidebar} aria-controls="main-navigation" onClick={() => setNavOverride({ path: pathname, open: compactSidebar || !navOpen })}>{drawerOpen ? <X size={21} /> : <Menu size={21} />}</button>
           <Brand />
         </div>
         <form className="app-search" role="search" onSubmit={submitSearch}>

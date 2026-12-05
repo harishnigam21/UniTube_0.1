@@ -3,9 +3,10 @@
 import Link from "next/link";
 import Loading from "@/component/other/Loading";
 import PageSkeleton from "@/component/other/PageSkeleton";
+import HomeFeedSkeleton, { homeFeaturedCount } from "@/component/other/HomeFeedSkeleton";
 import { brand } from "@/brand";
-import { Clapperboard, Film } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Clapperboard, Clock, Film, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { mediaUrl, stillThumbnailUrl } from "./config";
 import { thumbnailTintProps } from "@/utils/thumbnailTint";
 import useApi from "./hooks/Api";
@@ -19,12 +20,14 @@ import { millifyNum } from "./utils/millify";
 interface HomeProps {
   filterKey: string;
   initialFeed: VideoFeed | null;
+  shortsShelf?: ReactNode;
+  mixedFeed: boolean;
   category: string | null;
   type: string | null;
   query: string | null;
 }
 
-export default function Home({ filterKey, initialFeed, category, type, query }: HomeProps) {
+export default function Home({ filterKey, initialFeed, category, type, query, shortsShelf, mixedFeed }: HomeProps) {
   const { sendRequest } = useApi();
   const dispatch = useAppDispatch();
   const signedIn = useAppSelector((state) => state.user.loginStatus);
@@ -78,6 +81,7 @@ export default function Home({ filterKey, initialFeed, category, type, query }: 
     setMoreError(false);
     const next = new URLSearchParams(filterKey);
     next.set("cursor", cursor);
+    next.delete("personalized");
     const result = await sendRequest<VideoFeed>("posts?" + next, "GET", null, {}, false);
     if (requestGeneration.current !== generation) return;
     setMoreLoading(false);
@@ -92,18 +96,30 @@ export default function Home({ filterKey, initialFeed, category, type, query }: 
     dispatch(setItems({ posts: videos }));
   }
 
-  const title = query ? `Results for “${query}”` : type === "short" ? "Shorts" : type === "podcast" ? "Podcasts" : category && category !== "All" ? category : "Latest videos";
+  const remainingVideos = mixedFeed ? items.slice(homeFeaturedCount) : items;
+  const title = mixedFeed ? "For you" : query ? `Results for “${query}”` : type === "short" ? "Shorts" : type === "podcast" ? "Podcasts" : category && category !== "All" ? category : "Latest videos";
   return (
     <section className="video-feed" aria-label={title}>
-      <div className="feed-heading"><h1>{title}</h1></div>
-      {state === "loading" ? <PageSkeleton label="Loading videos" shorts={type === "short"} showHeading={false} />
+      <div className="feed-heading">
+        <h1 className={mixedFeed ? "home-section-title" : undefined}>{mixedFeed && <Sparkles aria-hidden="true" />}{title}</h1>
+      </div>
+      {state === "loading" ? mixedFeed ? <HomeFeedSkeleton showHeading={false} /> : <PageSkeleton label="Loading videos" shorts={type === "short"} showHeading={false} />
         : state === "guest" ? <div className="feed-empty"><Film size={38} /><h2>Sign in to watch and explore</h2><Link className="action-button" href="/login">Sign in</Link></div>
         : state === "error" ? <div className="feed-empty" role="alert"><Film size={38} /><h2>Videos couldn’t load</h2><button className="action-button" onClick={() => window.location.reload()}>Try again</button></div>
-        : items.length === 0 ? <div className="feed-empty"><Clapperboard size={38} /><h2>{query ? "No matching videos" : "No videos here yet"}</h2>{query ? <Link href="/" className="action-button">Browse all videos</Link> : signedIn && <Link href="/post/create" className="action-button">Create a post</Link>}</div>
+        : items.length === 0 ? <>{shortsShelf}<div className="feed-empty"><Clapperboard size={38} /><h2>{query ? "No matching videos" : "No videos here yet"}</h2>{query ? <Link href="/" className="action-button">Browse all videos</Link> : signedIn && <Link href="/post/create" className="action-button">Create a post</Link>}</div></>
         : <>
-          <div className={type === "short" ? "video-grid shorts-grid" : "video-grid"}>
-            {items.map((video) => <FeedCard key={video._id} video={video} />)}
-          </div>
+          {mixedFeed && <>
+            <div className="video-grid home-featured">
+              {items.slice(0, homeFeaturedCount).map((video) => <FeedCard key={video._id} video={video} />)}
+            </div>
+            {shortsShelf}
+          </>}
+          {remainingVideos.length > 0 && <>
+            {mixedFeed && <div className="feed-heading"><h2 className="home-section-title"><Clock aria-hidden="true" />Latest videos</h2></div>}
+            <div className={type === "short" ? "video-grid shorts-grid" : "video-grid"}>
+              {remainingVideos.map((video) => <FeedCard key={video._id} video={video} />)}
+            </div>
+          </>}
           {cursor && <div className="feed-pagination">
             <button type="button" className="action-button" disabled={moreLoading} onClick={loadMore}>{moreLoading && <Loading small />}{moreLoading ? "Loading…" : "Load more"}</button>
             {moreError && <p role="alert">Couldn’t load more videos. Try again.</p>}
@@ -113,7 +129,7 @@ export default function Home({ filterKey, initialFeed, category, type, query }: 
   );
 }
 
-function FeedCard({ video }: { video: VideoSummary }) {
+export function FeedCard({ video }: { video: VideoSummary }) {
   const channel = video.channel_id;
   return <article className="feed-card thumbnail-tint">
     <Link href={(video.type === "short" ? "/shorts?v=" : "/watch?v=") + encodeURIComponent(video._id)} className="feed-card-link">

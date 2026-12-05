@@ -1,0 +1,30 @@
+import { VideoCardSkeleton } from "./PageSkeleton";
+
+export const homeFeaturedCount = 2;
+export const homeVideoLimit = 9;
+export const homeShortLimit = 4;
+
+function HomeShortsSkeleton() {
+  return <div className="home-shorts">
+    <div className="feed-heading home-shorts-heading" aria-hidden="true"><span className="skeleton-heading skeleton-block" /></div>
+    <div className="home-shorts-grid shorts-grid" aria-hidden="true">
+      {Array.from({ length: homeShortLimit }, (_, index) => <VideoCardSkeleton key={index} />)}
+    </div>
+  </div>;
+}
+
+export default function HomeFeedSkeleton({ showHeading = true }: { showHeading?: boolean }) {
+  return <div className={showHeading ? "video-feed" : undefined} role="status" aria-label="Loading Home">
+    <div aria-hidden="true">
+      {showHeading && <div className="feed-heading"><div className="skeleton-heading skeleton-block" /></div>}
+      <div className="video-grid home-featured">
+        {Array.from({ length: homeFeaturedCount }, (_, index) => <VideoCardSkeleton key={index} />)}
+      </div>
+      <HomeShortsSkeleton />
+      <div className="feed-heading"><div className="skeleton-heading skeleton-block" /></div>
+      <div className="video-grid">
+        {Array.from({ length: homeVideoLimit - homeFeaturedCount }, (_, index) => <VideoCardSkeleton key={index} />)}
+      </div>
+    </div>
+  </div>;
+}

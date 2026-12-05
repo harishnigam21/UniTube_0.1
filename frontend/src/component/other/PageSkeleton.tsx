@@ -6,15 +6,19 @@ function Lines() {
   return <div className="skeleton-lines"><span className="skeleton-bar" /><span className="skeleton-bar" /></div>;
 }
 
+export function VideoCardSkeleton() {
+  return <div className="skeleton-video-card">
+    <div className="feed-thumbnail skeleton-block" />
+    <Lines />
+  </div>;
+}
+
 function Cards({ channels = false, shorts = false }: { channels?: boolean; shorts?: boolean }) {
   return (
     <div className={channels ? "channel-card-grid" : shorts ? "video-grid shorts-grid" : "video-grid"}>
-      {Array.from({ length: channels ? 3 : 6 }, (_, index) => (
-        <div className={channels ? "skeleton-channel-card workspace-panel" : "skeleton-video-card"} key={index}>
-          <div className={channels ? "skeleton-cover skeleton-block" : "feed-thumbnail skeleton-block"} />
-          <Lines />
-        </div>
-      ))}
+      {Array.from({ length: channels ? 3 : 6 }, (_, index) => channels
+        ? <div className="skeleton-channel-card workspace-panel" key={index}><div className="skeleton-cover skeleton-block" /><Lines /></div>
+        : <VideoCardSkeleton key={index} />)}
     </div>
   );
 }

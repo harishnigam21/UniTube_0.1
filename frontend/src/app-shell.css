@@ -6,7 +6,7 @@
   --shell-button-ink: #242424;
   --header-height: 66px;
   --nav-width: 220px;
-  --classic-serif: Georgia, "Times New Roman", serif;
+  --app-font: "Helvetica Neue", Arial, sans-serif;
   --ui-body: .875rem;
   --ui-label: .8125rem;
   --ui-meta: .75rem;
@@ -53,7 +53,7 @@
 .dark .theme-sun { display: block; }
 .dark .theme-moon { display: none; }
 @media (prefers-color-scheme: dark) { :root:not(.light) .theme-sun { display: block; } }
-body { font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: var(--ui-body); line-height: 1.5; }
+body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5; }
 :focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 3px; }
 .app-header {
   position: sticky;
@@ -143,6 +143,16 @@ body { font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: var(--u
 .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 258px), 1fr)); gap: 1.75rem clamp(.9rem, 2.25vw, 1.55rem); }
 .shorts-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr)); }
 .shorts-grid .feed-thumbnail { aspect-ratio: 9 / 14; }
+.home-featured { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 880px; margin-block-end: 1.75rem; }
+.home-shorts { margin-block-end: 1.75rem; }
+.home-shorts-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.feed-heading .home-section-title { display: flex; align-items: center; gap: .5rem; font-size: var(--ui-subheading); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; color: var(--shell-heading); }
+.home-section-title svg { width: 1.1em; height: 1.1em; flex: none; }
+.home-shorts-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; max-width: 880px; }
+@media (max-width: 680px) {
+  .home-shorts-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: clamp(124px, 36vw, 175px); overflow-x: auto; padding: .35rem; margin: -.35rem; scroll-snap-type: x proximity; }
+  .home-shorts-grid > * { scroll-snap-align: start; }
+}
 .feed-card { min-width: 0; }
 .thumbnail-tint { position: relative; isolation: isolate; }
 .thumbnail-tint::before {
@@ -249,13 +259,13 @@ body { font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: var(--u
   .account-intro .wordmark { margin-bottom: 1.05rem; }
 }
 .workspace { width: min(100%, 1320px); margin-inline: auto; display: grid; gap: clamp(1rem, 3vw, 2rem); }
-.workspace h1, .watch-title, .feed-heading h1 { font-family: var(--classic-serif); font-size: var(--ui-heading); font-weight: 700; letter-spacing: -.045em; line-height: 1.1; color: var(--shell-heading); overflow-wrap: anywhere; }
+.workspace h1, .watch-title, .feed-heading h1 { font-family: var(--app-font); font-size: var(--ui-heading); font-weight: 700; letter-spacing: -.045em; line-height: 1.1; color: var(--shell-heading); overflow-wrap: anywhere; }
 .page-heading { padding-bottom: clamp(.8rem, 2.3vw, 1.4rem); border-bottom: 1px solid var(--shell-line); }
 .page-heading p { margin-top: .45rem; color: var(--shell-muted); line-height: 1.5; }
 .page-heading-row { display: flex; flex-wrap: wrap; gap: .85rem 1.2rem; align-items: end; justify-content: space-between; }
 .feed-heading { padding-bottom: .65rem; border-bottom: 1px solid var(--shell-line); }
 .workspace-panel { min-width: 0; padding: clamp(.95rem, 2.4vw, 1.55rem); border: 1px solid var(--shell-line); border-radius: 13px; background: var(--shell-panel); }
-.workspace-panel h2, .section-title, .channel-content h2, .watch-recommendations h2 { font-family: var(--classic-serif); font-size: var(--ui-subheading); font-weight: 700; line-height: 1.2; color: var(--shell-heading); }
+.workspace-panel h2, .section-title, .channel-content h2, .watch-recommendations h2 { font-family: var(--app-font); font-size: var(--ui-subheading); font-weight: 700; line-height: 1.2; color: var(--shell-heading); }
 .solid-primary, .solid-secondary { display: inline-flex; width: fit-content; align-items: center; justify-content: center; gap: .4rem; padding: .55rem .84rem; min-height: 42px; border: 1px solid transparent; border-radius: 8px; font-size: var(--ui-label); font-weight: 700; text-align: center; }
 .solid-primary { background: var(--shell-button); color: var(--shell-button-ink); border-color: var(--shell-line); }
 .solid-primary:hover { filter: brightness(.94); }
@@ -290,14 +300,14 @@ body { font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: var(--u
 .channel-card-cover img, .channel-profile-cover img { width: 100%; height: 100%; object-fit: cover; }
 .channel-card-body { display: grid; gap: .42rem; padding: 0 1rem 1rem; }
 .channel-card-avatar { width: 54px; height: 54px; border: 3px solid var(--shell-panel); margin-top: -25px; position: relative; }
-.channel-card h2 { font-family: var(--classic-serif); font-size: var(--ui-subheading); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.channel-card h2 { font-family: var(--app-font); font-size: var(--ui-subheading); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .channel-card p, .channel-card-counts, .channel-profile-description { color: var(--shell-muted); font-size: var(--ui-label); overflow-wrap: anywhere; }
 .channel-card-counts { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
 .channel-card-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
 .channel-card-confirm { padding-top: .55rem; border-top: 1px solid var(--shell-line); }
 .channel-profile-cover { height: clamp(105px, 16vw, 220px); }
 .channel-profile-body { display: flex; align-items: start; flex-wrap: wrap; gap: .75rem 1.15rem; padding: clamp(.9rem, 2.5vw, 1.5rem); }
-.channel-profile-avatar { width: clamp(48px, 9vw, 100px); height: clamp(48px, 9vw, 100px); font: 700 clamp(1.15rem, 3vw, 2.35rem) var(--classic-serif); }
+.channel-profile-avatar { width: clamp(48px, 9vw, 100px); height: clamp(48px, 9vw, 100px); font: 700 clamp(1.15rem, 3vw, 2.35rem) var(--app-font); }
 .channel-profile-copy { flex: 1 1 180px; min-width: 0; display: grid; gap: .45rem; }
 .channel-profile-description { white-space: pre-wrap; }
 .channel-profile-description button { margin-inline-start: .45rem; color: var(--shell-accent); font-weight: 650; }
@@ -324,7 +334,7 @@ body { font-family: Inter, "Segoe UI", system-ui, sans-serif; font-size: var(--u
 .create-channel-avatar { width: 76px; height: 76px; }
 .edit-post-overlay { position: fixed; inset: 0; z-index: 100; display: grid; justify-items: center; align-items: start; overflow: auto; background: #17171799; padding: clamp(.75rem, 4vw, 2.5rem); overscroll-behavior: contain; }
 .edit-post-form { width: min(100%, 50rem); }
-.edit-post-form h1 { font: 700 var(--ui-heading)/1.1 var(--classic-serif); }
+.edit-post-form h1 { font: 700 var(--ui-heading)/1.1 var(--app-font); }
 .watch-toolbar, .watch-creator, .watch-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-width: 0; }
 .watch-toolbar { justify-content: space-between; padding-bottom: .8rem; border-bottom: 1px solid var(--shell-line); }
 .watch-creator-name { flex: 1 1 90px; min-width: 0; overflow-wrap: anywhere; display: grid; line-height: 1.25; font-weight: 650; }

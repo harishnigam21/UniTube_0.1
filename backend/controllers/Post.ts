@@ -7,6 +7,8 @@ import { videoTicket } from "../jobs/videoSocket.js";
 import Post from "../models/Post.js";
 import mongoose from "mongoose";
 import Channel from "../models/Channel.js";
+import PostLike from "../models/PostLike.js";
+import User from "../models/User.js";
 //TODO: Add views functionality and video public, private property, for this you have to update model and then in controller
 
 //This controller  provides the post based on id, which is provided in req.params, aggregation is used to join tables and take out mix fields that will be required.
@@ -115,8 +117,46 @@ export const getPost = async (req: Request, res: Response) => {
   }
 };
 
+interface FeedRow {
+  _id: mongoose.Types.ObjectId;
+  createdAt: Date;
+  category?: string;
+  tags?: string[];
+  channel_id?: { _id: mongoose.Types.ObjectId };
+}
+
+async function getVideoInterests(userId: string) {
+  const [user, likes] = await Promise.all([
+    User.findById(userId).select("subscription").lean().maxTimeMS(1200).exec(),
+    PostLike.find({ user_id: userId }).sort({ createdAt: -1 }).limit(20).select("post_id").lean().maxTimeMS(1200).exec(),
+  ]);
+  const likedIds = likes.map((like) => like.post_id);
+  const liked = await Post.find({ _id: { $in: likedIds } }).select("category tags").lean().maxTimeMS(1200).exec();
+  return {
+    subscribed: new Set(user?.subscription?.map(String)),
+    likedIds: new Set(likedIds.map(String)),
+    categories: new Set(liked.flatMap((post) => post.category ? [post.category.toLowerCase()] : [])),
+    tags: new Set(liked.flatMap((post) => post.tags?.map((tag) => tag.toLowerCase()) ?? [])),
+  };
+}
+
+function prioritizeFeed(data: FeedRow[], interests: Awaited<ReturnType<typeof getVideoInterests>>) {
+  function score(video: FeedRow) {
+    if (interests.likedIds.has(String(video._id))) return -1;
+    const subscribed = video.channel_id && interests.subscribed.has(String(video.channel_id._id));
+    const categoryMatches = video.category && interests.categories.has(video.category.toLowerCase());
+    const matchingTags = video.tags?.filter((tag) => interests.tags.has(tag.toLowerCase())).length ?? 0;
+    return (subscribed ? 4 : 0) + (categoryMatches ? 2 : 0) + Math.min(matchingTags, 3);
+  }
+
+  const picks = data.map((video) => ({ video, score: score(video) }))
+    .sort((a, b) => b.score - a.score).slice(0, 2).map(({ video }) => video);
+  const picked = new Set(picks);
+  return [...picks, ...data.filter((video) => !picked.has(video))];
+}
+
 export const getMorePost = async (req: Request, res: Response) => {
-  const { cursor, category, type, q, limit, channel } = req.query;
+  const { cursor, category, type, q, limit, channel, personalized } = req.query;
   const [timestamp, cursorId] = typeof cursor === "string" ? cursor.split("|") : [];
   const cursorDate = timestamp ? new Date(timestamp) : null;
 
@@ -139,8 +179,9 @@ export const getMorePost = async (req: Request, res: Response) => {
     ...(typeof type === "string" ? { type } : channel ? {} : { type: { $ne: "short" } }),
   };
 
-  const [rows, categories] = await Promise.all([
-    Post.aggregate<{ _id: mongoose.Types.ObjectId; createdAt: Date }>([
+  const useInterests = personalized === "1" && type === "video" && !cursor && !channel && !search && (!category || category === "All");
+  const [rows, categories, interests] = await Promise.all([
+    Post.aggregate<FeedRow>([
       { $match: match },
       { $sort: { createdAt: -1, _id: -1 } },
       { $limit: pageSize + 1 },
@@ -157,13 +198,14 @@ export const getMorePost = async (req: Request, res: Response) => {
       } },
     ]).option({ maxTimeMS: 5000 }),
     channel ? Promise.resolve([]) : Post.distinct("category").maxTimeMS(5000).exec(),
+    useInterests ? getVideoInterests(req.user.id).catch(() => null) : null,
   ]);
 
   const data = rows.slice(0, pageSize);
   const last = data.at(-1);
   return res.json({
     message: "Successfully fetched Post",
-    data,
+    data: interests ? prioritizeFeed(data, interests) : data,
     nextCursor: rows.length > pageSize && last ? last.createdAt.toISOString() + "|" + last._id : null,
     categories: categories.filter(Boolean).sort(),
   });
