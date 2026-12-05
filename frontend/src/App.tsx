@@ -4,8 +4,26 @@ import Link from "next/link";
 import Brand from "@/component/common/Brand";
 import CategoryBar from "@/component/common/CategoryBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Clapperboard, Compass, House, Menu, Moon, Plus, Search, Sun, UserRound, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Clapperboard,
+  Compass,
+  House,
+  Menu,
+  Moon,
+  Plus,
+  Search,
+  Sun,
+  UserRound,
+  X,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { PageContext, type ScreenSize, type SidebarState } from "./navigation";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { changeLoginStatus } from "./store/Slices/userSlice";
@@ -30,9 +48,18 @@ export default function App({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
   const signedIn = useAppSelector((state) => state.user.loginStatus);
   const user = useAppSelector((state) => state.user.userInfo);
-  const [screenSize, setScreenSize] = useState<ScreenSize>({ width: 0, height: 0 });
-  const [sidebar, setSidebarToggle] = useState<SidebarState>({ status: true, type: "type1" });
-  const [navOverride, setNavOverride] = useState<{ path: string; open: boolean }>();
+  const [screenSize, setScreenSize] = useState<ScreenSize>({
+    width: 0,
+    height: 0,
+  });
+  const [sidebar, setSidebarToggle] = useState<SidebarState>({
+    status: true,
+    type: "type1",
+  });
+  const [navOverride, setNavOverride] = useState<{
+    path: string;
+    open: boolean;
+  }>();
   const [hideHeader, setHideHeader] = useState(false);
   const [sidebarCompacted, setSidebarCompacted] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
@@ -40,17 +67,20 @@ export default function App({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<"light" | "dark">();
   const [search, setSearch] = useState(params.get("q") ?? "");
   const desktop = screenSize.width >= 900;
-  const navOpen = navOverride?.path === pathname
-    ? navOverride.open
-    : sidebar.status && desktop;
+  const navOpen =
+    navOverride?.path === pathname
+      ? navOverride.open
+      : sidebar.status && desktop;
   const drawerOpen = navOpen && !desktop;
   const manuallyOpened = navOverride?.path === pathname && navOverride.open;
-  const compactSidebar = desktop && navOpen && sidebarCompacted && !manuallyOpened;
+  const compactSidebar =
+    desktop && navOpen && sidebarCompacted && !manuallyOpened;
   const type = params.get("type");
   const categories = useAppSelector((state) => state.videos.itemsCategories);
 
   useEffect(() => {
-    const resize = () => setScreenSize({ width: window.innerWidth, height: window.innerHeight });
+    const resize = () =>
+      setScreenSize({ width: window.innerWidth, height: window.innerHeight });
     resize();
     window.addEventListener("resize", resize);
     const saved = window.localStorage.getItem("theme");
@@ -61,7 +91,11 @@ export default function App({ children }: { children: ReactNode }) {
   useEffect(() => {
     const element = header.current;
     if (!element) return;
-    const update = () => document.documentElement.style.setProperty("--header-height", Math.ceil(element.getBoundingClientRect().height) + "px");
+    const update = () =>
+      document.documentElement.style.setProperty(
+        "--header-height",
+        Math.ceil(element.getBoundingClientRect().height) + "px",
+      );
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
@@ -93,8 +127,17 @@ export default function App({ children }: { children: ReactNode }) {
     if (accountMenu.current?.open) accountMenu.current.open = false;
   }, []);
 
-  useOutsideClick({ container: navigation, trigger: menuButton, enabled: drawerOpen || manuallyOpened, onOutside: closeDrawer });
-  useOutsideClick({ container: accountMenu, enabled: signedIn, onOutside: closeAccountMenu });
+  useOutsideClick({
+    container: navigation,
+    trigger: menuButton,
+    enabled: drawerOpen || manuallyOpened,
+    onOutside: closeDrawer,
+  });
+  useOutsideClick({
+    container: accountMenu,
+    enabled: signedIn,
+    onOutside: closeAccountMenu,
+  });
 
   useEffect(() => setSearch(params.get("q") ?? ""), [params]);
   useEffect(() => setSidebarCompacted(false), [pathname]);
@@ -122,7 +165,10 @@ export default function App({ children }: { children: ReactNode }) {
           setHideHeader(false);
           movement = 0;
         } else if (movement >= 7) {
-          if (position >= (header.current?.offsetHeight ?? 0) && !header.current?.querySelector(":focus-visible")) {
+          if (
+            position >= (header.current?.offsetHeight ?? 0) &&
+            !header.current?.querySelector(":focus-visible")
+          ) {
             setHideHeader(true);
             if (desktop) setSidebarCompacted(true);
           }
@@ -168,44 +214,181 @@ export default function App({ children }: { children: ReactNode }) {
   }
 
   return (
-    <PageContext.Provider value={{ screenSize, setSidebarToggle, setShowCategory, handleNewMessage }}>
-      <header ref={header} className="app-header" data-hidden={hideHeader && !drawerOpen} onFocusCapture={() => setHideHeader(false)}>
+    <PageContext.Provider
+      value={{
+        screenSize,
+        setSidebarToggle,
+        setShowCategory,
+        handleNewMessage,
+      }}
+    >
+      <header
+        ref={header}
+        className="app-header"
+        data-hidden={hideHeader && !drawerOpen}
+        onFocusCapture={() => setHideHeader(false)}
+      >
         <div className="app-brand">
-          <button ref={menuButton} type="button" className="icon-button menu-toggle" aria-label={compactSidebar ? "Expand navigation" : navOpen ? "Close navigation" : "Open navigation"} aria-expanded={navOpen && !compactSidebar} aria-controls="main-navigation" onClick={() => setNavOverride({ path: pathname, open: compactSidebar || !navOpen })}>{drawerOpen ? <X size={21} /> : <Menu size={21} />}</button>
+          <button
+            ref={menuButton}
+            type="button"
+            className="icon-button menu-toggle"
+            aria-label={
+              compactSidebar
+                ? "Expand navigation"
+                : navOpen
+                  ? "Close navigation"
+                  : "Open navigation"
+            }
+            aria-expanded={navOpen && !compactSidebar}
+            aria-controls="main-navigation"
+            onClick={() =>
+              setNavOverride({
+                path: pathname,
+                open: compactSidebar || !navOpen,
+              })
+            }
+          >
+            {drawerOpen ? <X size={21} /> : <Menu size={21} />}
+          </button>
           <Brand />
         </div>
         <form className="app-search" role="search" onSubmit={submitSearch}>
-          <input aria-label="Search videos" placeholder="Search videos" value={search} onChange={(event) => setSearch(event.target.value)} />
-          {search && <button type="button" aria-label="Clear search" onClick={() => { setSearch(""); if (params.has("q")) router.push("/"); }}><X size={17} /></button>}
-          <button type="submit" aria-label="Search"><Search size={20} /></button>
+          <input
+            aria-label="Search videos"
+            placeholder="Search videos"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearch("");
+                if (params.has("q")) router.push("/");
+              }}
+            >
+              <X size={17} />
+            </button>
+          )}
+          <button
+            type="submit"
+            aria-label="Search"
+            style={{ backgroundColor: "transparent" }}
+          >
+            <Search size={20} />
+          </button>
         </form>
         <div className="header-actions">
-          <button className="icon-button theme-toggle" aria-label="Toggle color theme" onClick={() => setTheme((current) => (current ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark" ? "light" : "dark")}><Sun className="theme-sun" size={19} /><Moon className="theme-moon" size={19} /></button>
-          {signedIn ? <>
-            <Link href="/post/create" className="action-button" aria-label="Create a post"><Plus size={19} /><span>Create</span></Link>
-            <details ref={accountMenu} className="account-menu">
-              <summary className="avatar" aria-label="Account menu">{user.firstname?.[0]?.toUpperCase() || <UserRound size={18} />}</summary>
-              <div><Link href="/channel/view">My channels</Link><Link href="/channel/create">Create channel</Link><button onClick={signOut}>Sign out</button></div>
-            </details>
-          </> : <Link href="/login" className="action-button" aria-label="Sign in"><UserRound size={18} /><span>Sign in</span></Link>}
+          <button
+            className="icon-button theme-toggle"
+            aria-label="Toggle color theme"
+            onClick={() =>
+              setTheme((current) =>
+                (current ??
+                  (window.matchMedia("(prefers-color-scheme: dark)").matches
+                    ? "dark"
+                    : "light")) === "dark"
+                  ? "light"
+                  : "dark",
+              )
+            }
+          >
+            <Sun className="theme-sun" size={19} />
+            <Moon className="theme-moon" size={19} />
+          </button>
+          {signedIn ? (
+            <>
+              <Link
+                href="/post/create"
+                className="action-button"
+                aria-label="Create a post"
+              >
+                <Plus size={19} />
+                <span>Create</span>
+              </Link>
+              <details ref={accountMenu} className="account-menu">
+                <summary className="avatar" aria-label="Account menu">
+                  {user.firstname?.[0]?.toUpperCase() || (
+                    <UserRound size={18} />
+                  )}
+                </summary>
+                <div>
+                  <Link href="/channel/view">My channels</Link>
+                  <Link href="/channel/create">Create channel</Link>
+                  <button onClick={signOut}>Sign out</button>
+                </div>
+              </details>
+            </>
+          ) : (
+            <Link href="/login" className="action-button" aria-label="Sign in">
+              <UserRound size={18} />
+              <span>Sign in</span>
+            </Link>
+          )}
         </div>
       </header>
-      <div className="app-body" data-nav-open={navOpen} data-nav-compact={compactSidebar}>
+      <div
+        className="app-body"
+        data-nav-open={navOpen}
+        data-nav-compact={compactSidebar}
+      >
         <div className="nav-scrim" aria-hidden="true" />
-        <aside ref={navigation} className="app-nav" id="main-navigation" inert={!navOpen} aria-hidden={!navOpen}>
+        <aside
+          ref={navigation}
+          className="app-nav"
+          id="main-navigation"
+          inert={!navOpen}
+          aria-hidden={!navOpen}
+        >
           <nav aria-label="Browse">
             {sections.map(({ href, label, icon: Icon, type: sectionType }) => (
-              <Link key={href} href={href} aria-current={(href === "/shorts" && pathname === "/shorts") || (pathname === "/" && type === sectionType) ? "page" : undefined} title={compactSidebar ? label : undefined} onClick={() => { if (!desktop) closeDrawer(); }}><Icon size={20} aria-hidden="true" /><span>{label}</span></Link>
+              <Link
+                key={href}
+                href={href}
+                aria-current={
+                  (href === "/shorts" && pathname === "/shorts") ||
+                  (pathname === "/" && type === sectionType)
+                    ? "page"
+                    : undefined
+                }
+                title={compactSidebar ? label : undefined}
+                onClick={() => {
+                  if (!desktop) closeDrawer();
+                }}
+              >
+                <Icon size={20} aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
             ))}
-            {signedIn && <Link href="/channel/view" aria-current={pathname === "/channel/view" ? "page" : undefined} title={compactSidebar ? "My channels" : undefined} onClick={() => { if (!desktop) closeDrawer(); }}><UserRound size={20} aria-hidden="true" /><span>My channels</span></Link>}
+            {signedIn && (
+              <Link
+                href="/channel/view"
+                aria-current={pathname === "/channel/view" ? "page" : undefined}
+                title={compactSidebar ? "My channels" : undefined}
+                onClick={() => {
+                  if (!desktop) closeDrawer();
+                }}
+              >
+                <UserRound size={20} aria-hidden="true" />
+                <span>My channels</span>
+              </Link>
+            )}
           </nav>
         </aside>
         <main className="app-content" inert={drawerOpen}>
-          {showCategory && pathname === "/" && categories.length > 0 && <CategoryBar categories={categories} query={params.toString()} />}
+          {showCategory && pathname === "/" && categories.length > 0 && (
+            <CategoryBar categories={categories} query={params.toString()} />
+          )}
           {children}
         </main>
       </div>
-      {message && <p className="app-toast" role="status">{message}</p>}
+      {message && (
+        <p className="app-toast" role="status">
+          {message}
+        </p>
+      )}
     </PageContext.Provider>
   );
 }

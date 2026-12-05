@@ -3,7 +3,7 @@ import type { UserInfo } from "./types";
 
 export type ApiResult<T> =
   | { success: true; data: T; status: number; error?: undefined; code?: undefined }
-  | { success: false; data: { message?: string; error?: string; code?: string } | null; status: number; error: string; code?: string };
+  | { success: false; data: { message?: string; error?: string; code?: string; retryAfterMs?: number } | null; status: number; error: string; code?: string };
 
 interface Session { acTk: string; userInfo: UserInfo }
 const authEndpoints = new Set(["login", "register", "refresh", "logout", "forgot_password"]);

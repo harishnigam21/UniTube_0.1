@@ -9,7 +9,10 @@ import mongoose from "mongoose";
 import Channel from "../models/Channel.js";
 import PostLike from "../models/PostLike.js";
 import User from "../models/User.js";
-//TODO: Add views functionality and video public, private property, for this you have to update model and then in controller
+import PostView from "../models/PostView.js";
+import jwt from "jsonwebtoken";
+import { requireEnv } from "../config/env.js";
+
 
 //This controller  provides the post based on id, which is provided in req.params, aggregation is used to join tables and take out mix fields that will be required.
 export const getPost = async (req: Request, res: Response) => {
@@ -154,6 +157,78 @@ function prioritizeFeed(data: FeedRow[], interests: Awaited<ReturnType<typeof ge
   const picked = new Set(picks);
   return [...picks, ...data.filter((video) => !picked.has(video))];
 }
+
+const viewAudience = "post-view";
+const minimumViewMs = 5000;
+
+export const startPostView = (req: Request, res: Response) => {
+  const ticket = jwt.sign({
+    post: String(req.params.id),
+    viewer: req.user.id,
+    playback: req.body.playbackId,
+    eligibleAt: Date.now() + minimumViewMs,
+  }, requireEnv("ACCESS_TOKEN_KEY"), {
+    algorithm: "HS256", audience: viewAudience, expiresIn: "12h",
+  });
+  res.set("Cache-Control", "no-store").json({ ticket });
+};
+
+export const recordPostView = async (req: Request, res: Response) => {
+  const postId = String(req.params.id);
+  const key = requireEnv("ACCESS_TOKEN_KEY");
+  let claim;
+  try {
+    claim = jwt.verify(req.body.ticket, key, { algorithms: ["HS256"], audience: viewAudience });
+  } catch (error) {
+    const expired = error instanceof jwt.TokenExpiredError;
+    return res.status(400).json({
+      code: expired ? "VIEW_TICKET_EXPIRED" : "INVALID_VIEW_TICKET",
+      message: expired ? "The playback session expired." : "Invalid playback session.",
+    });
+  }
+
+  if (typeof claim === "string" || claim.post !== postId || claim.viewer !== req.user.id ||
+      typeof claim.playback !== "string" || !Number.isSafeInteger(claim.eligibleAt)) {
+    return res.status(400).json({ code: "INVALID_VIEW_TICKET", message: "Invalid playback session." });
+  }
+  const retryAfterMs = claim.eligibleAt - Date.now();
+  if (retryAfterMs > 0) {
+    return res.status(409).json({ code: "VIEW_TOO_EARLY", message: "Keep watching to count a view.", retryAfterMs });
+  }
+
+  const receiptId = [postId, req.user.id, claim.playback].join(":");
+  const postFilter = { _id: postId, videoURL: { $type: "string" as const, $ne: "" } };
+  const session = await mongoose.startSession();
+  try {
+    const views = await session.withTransaction(async () => {
+      const receipt = await PostView.updateOne({ _id: receiptId }, {
+        $setOnInsert: { post_id: postId, expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000) },
+      }, { upsert: true, session });
+
+      if (!receipt.upsertedCount) {
+        const post = await Post.findOne(postFilter).select("views").session(session).lean();
+        return post ? post.views ?? 0 : null;
+      }
+
+      const post = await Post.findOneAndUpdate(postFilter, [
+        { $set: { views: { $add: [{ $ifNull: ["$views", 0] }, 1] } } },
+      ], { updatePipeline: true, returnDocument: "after", session, timestamps: false })
+        .select("views").lean();
+      if (!post) await PostView.deleteOne({ _id: receiptId }, { session });
+      return post?.views ?? null;
+    });
+    if (views === null) return res.status(404).json({ message: "Video not found." });
+    return res.json({ views });
+  } catch (error) {
+    // Competing claims for the same receipt may race on the unique index.
+    if (!(error instanceof mongoose.mongo.MongoServerError) || error.code !== 11000) throw error;
+    const result = await Post.findOne(postFilter).select("views").lean();
+    if (!result) return res.status(404).json({ message: "Video not found." });
+    return res.json({ views: result.views ?? 0 });
+  } finally {
+    await session.endSession();
+  }
+};
 
 export const getMorePost = async (req: Request, res: Response) => {
   const { cursor, category, type, q, limit, channel, personalized } = req.query;

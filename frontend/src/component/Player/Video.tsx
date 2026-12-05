@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppSelector as useSelector, useAppDispatch as useDispatch } from "@/store/hooks";
 import { useNavigate, usePageContext } from "@/navigation";
@@ -17,6 +17,7 @@ export default function Video() {
   const { setSidebarToggle, handleNewMessage } = usePageContext();
   const VideoInfo = useSelector((store) => store.videos.selectedItem);
   const searchParams = useSearchParams();
+  const [viewUpdate, setViewUpdate] = useState<{ id: string; views: number } | null>(null);
   const videoId = searchParams.get("v"); //getting video id from url
 
   //send request to get detailed information about video, on successful response this video info will be stored redux store.
@@ -54,7 +55,8 @@ export default function Video() {
     <section className="watch-page">
       <article className="watch-layout" key={VideoInfo._id}>
         <article className="watch-main">
-          <VideoPlayer url={VideoInfo.videoURL} poster={VideoInfo.thumbnail} />
+          <VideoPlayer postId={VideoInfo._id} url={VideoInfo.videoURL} poster={VideoInfo.thumbnail}
+            onViewRecorded={(views) => setViewUpdate({ id: VideoInfo._id, views })} />
           <h1 className="watch-title">{VideoInfo.title}</h1>
           {/* like, dislike, subscribe and others.... */}
           <VideoInteractiveBar
@@ -71,7 +73,7 @@ export default function Video() {
             handleNewMessage={handleNewMessage}
           />
           <VideoDescription
-            views={VideoInfo.views}
+            views={viewUpdate?.id === VideoInfo._id ? viewUpdate.views : VideoInfo.views}
             postedAt={VideoInfo.postedAt}
             description={VideoInfo.description}
             details={VideoInfo.details}

@@ -17,6 +17,7 @@
   --shell-ink: #141414;
   --shell-muted: #5f5f5f;
   --shell-accent: #404242;
+  --shell-focus: color-mix(in srgb, var(--shell-ink) 48%, var(--shell-panel));
   --shell-tint: #ebedeb;
   color-scheme: light;
 }
@@ -54,7 +55,7 @@
 .dark .theme-moon { display: none; }
 @media (prefers-color-scheme: dark) { :root:not(.light) .theme-sun { display: block; } }
 body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5; }
-:focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--shell-focus); outline-offset: 3px; }
 .app-header {
   position: sticky;
   top: 0;
@@ -89,7 +90,7 @@ body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5
 .app-search button { flex-shrink: 0; }
 .icon-button:hover, .app-search button:hover, .account-menu a:hover, .account-menu button:hover { background: var(--shell-tint); }
 .app-search { width: 100%; max-width: 40rem; justify-self: center; background: var(--shell-surface); border: 1px solid var(--shell-line); border-radius: 99px; padding: 2px 4px 2px 14px; min-width: 0; }
-.app-search:focus-within { border-color: var(--shell-accent); }
+.app-search:focus-within { border-color: var(--shell-focus); }
 .app-search input { flex: 1; width: 0; outline: none; font-size: var(--ui-label); }
 .app-search input::placeholder { color: var(--shell-muted); }
 .app-search button:last-child { width: 46px; background: var(--shell-tint); color: var(--shell-accent); }
@@ -244,7 +245,7 @@ body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5
 .account-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
 .account-form label { display: grid; gap: .32rem; font-size: var(--ui-label); font-weight: 600; }
 .account-form input:not([type="checkbox"]), .account-form select { width: 100%; min-width: 0; min-height: 46px; padding: .55rem .7rem; border: 1px solid var(--shell-line); border-radius: 8px; background: var(--shell-panel); font-size: 1rem; color: var(--shell-ink); }
-.account-form input:not([type="checkbox"]):focus, .account-form select:focus { border-color: var(--account-accent); outline: 1px solid var(--account-accent); outline-offset: 0; }
+.account-form input:not([type="checkbox"]):focus, .account-form select:focus { border-color: var(--shell-focus); outline: 1px solid var(--shell-focus); outline-offset: 0; }
 .account-form .account-checkbox { display: flex; align-items: center; gap: .55rem; font-weight: 500; }
 .account-checkbox input { accent-color: var(--account-button); width: 1rem; height: 1rem; }
 .account-error { color: var(--shell-accent); font-size: var(--ui-label); }
@@ -420,6 +421,7 @@ body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5
 .shorts-caption a img { width: 30px; height: 30px; flex: none; object-fit: cover; border-radius: 50%; }
 .shorts-caption h2, .shorts-caption a span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .shorts-caption h2 { font-size: .95rem; font-weight: 650; }
+.shorts-caption small { font-size: .75rem; opacity: .8; }
 .shorts-actions { align-self: end; display: flex; flex-direction: column; align-items: center; gap: .5rem; padding-bottom: .6rem; }
 .shorts-actions button { display: grid; justify-items: center; gap: .15rem; min-width: 44px; min-height: 44px; font-size: .68rem; font-weight: 650; }
 .shorts-actions button svg { box-sizing: content-box; padding: .62rem; border-radius: 50%; background: var(--shell-panel); border: 1px solid var(--shell-line); }
@@ -474,7 +476,7 @@ body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5
 .shorts-comment-list .loading-label { display: none; }
 .shorts-comment-compose .shorts-compose-placeholder { width: 100%; height: 2.3rem; border-radius: 10px; }
 .shorts-comment-compose .comment-composer-input input { min-height: 2.3rem; padding-inline: .75rem; border: 1px solid var(--shell-line); border-radius: 10px; background: var(--shell-tint); }
-.shorts-comment-compose .comment-composer-input input:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.shorts-comment-compose .comment-composer-input input:focus-visible { outline: 2px solid var(--shell-focus); outline-offset: 1px; }
 @media (max-width: 700px) {
   .shorts-comments { width: 100%; max-width: none; margin: auto 0 0; border-radius: 20px 20px 0 0; }
   .shorts-comments-content { height: 56dvh; }

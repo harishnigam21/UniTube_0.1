@@ -2,9 +2,12 @@ import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react"
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import { ShortStageSkeleton } from "./ShortsSkeleton";
+import usePlaybackView from "./usePlaybackView";
 
 interface Props {
+  postId: string;
   url: string;
+  onViewRecorded?: (views: number) => void;
   poster?: string;
   short?: boolean;
   initiallyMuted?: boolean;
@@ -19,7 +22,7 @@ function formatTime(time: number) {
   return minutes + ":" + String(seconds % 60).padStart(2, "0");
 }
 
-export default function VideoPlayer({ url, poster, short, initiallyMuted = false, onMuteChange, onError, getFullscreenTarget }: Props) {
+export default function VideoPlayer({ postId, url, poster, short, initiallyMuted = false, onMuteChange, onError, onViewRecorded, getFullscreenTarget }: Props) {
   const player = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -30,6 +33,7 @@ export default function VideoPlayer({ url, poster, short, initiallyMuted = false
   const [videoRatio, setVideoRatio] = useState(9 / 16);
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+  usePlaybackView(video, postId, onViewRecorded);
 
   useEffect(() => {
     const target = getFullscreenTarget?.() ?? player.current;

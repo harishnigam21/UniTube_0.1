@@ -12,6 +12,7 @@ import Loading from "../other/Loading";
 import VideoInteractiveBar from "./VideoInteractiveBar";
 import VideoComment from "./VideoComment";
 import VideoPlayer from "./VideoPlayer";
+import { millifyNum } from "@/utils/millify";
 import ShortsSkeleton, { ShortActionsSkeleton, ShortStageSkeleton } from "./ShortsSkeleton";
 
 interface Clip { id: string; summary?: VideoSummary }
@@ -197,7 +198,8 @@ function ActiveShort({ clip, muted, setMuted, getFullscreenTarget }: {
 
   return <>
     <div className="shorts-stage">
-      {video ? <VideoPlayer short url={video.videoURL} poster={thumbnail} initiallyMuted={muted} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
+      {video ? <VideoPlayer short postId={video._id} url={video.videoURL} poster={thumbnail} initiallyMuted={muted} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
+        onViewRecorded={(views) => setVideo((current) => current ? { ...current, views } : current)}
         onError={() => { setVideo(null); setError("Could not play this short."); }} />
         : <>
           {thumbnail && <img src={stillThumbnailUrl(thumbnail)} alt="" />}
@@ -214,6 +216,7 @@ function ActiveShort({ clip, muted, setMuted, getFullscreenTarget }: {
           <span>{video.channel_id.channelName ?? video.channel_id.channelHandler}</span>
         </Link>}
         <h2>{title}</h2>
+        <small>{millifyNum(video.views ?? 0)} {video.views === 1 ? "view" : "views"}</small>
     </div>}
     {!video && !error && <ShortActionsSkeleton />}
     {video && <>
