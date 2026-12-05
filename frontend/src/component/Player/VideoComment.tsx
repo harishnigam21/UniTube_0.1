@@ -27,7 +27,7 @@ export default function VideoComment({ postid, handleNewMessage }: { postid: str
   return loading || data === null ? (
     <PageSkeleton layout="comments" label="Loading comments" />
   ) : (
-    <article className="flex flex-col gap-8">
+    <article className="watch-comments">
       <div className="flex gap-4">
         <h2 className="section-title">
           {millifyNum(comments.length)} Comments
@@ -36,7 +36,6 @@ export default function VideoComment({ postid, handleNewMessage }: { postid: str
       {/* Post Comment */}
       <article>
         <PostComment
-          size={12}
           submitText={"Comment"}
           parent={null}
           setToggleReply={setToggleReply}
@@ -45,7 +44,7 @@ export default function VideoComment({ postid, handleNewMessage }: { postid: str
         />
       </article>
       {/* other comments */}
-      <article className="flex flex-col gap-8">
+      <article className="watch-comments">
         {comments.map((comm) => (
           <Comment
             key={`toplevel/comment/${comm._id}`}

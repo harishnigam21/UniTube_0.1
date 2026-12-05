@@ -43,16 +43,16 @@ export default function Video() {
   if (!videoId) return <p className="feed-empty">Choose a video to start watching.</p>;
 
   if (error) return <p className="feed-empty" role="alert">{error}</p>;
-  return (loading || !VideoInfo) ? (
+  return (loading || !VideoInfo || VideoInfo._id !== videoId) ? (
     <PageSkeleton layout="watch" label="Loading video" />
   ) : (
     <section className="watch-page">
-      <article className="watch-layout">
+      <article className="watch-layout" key={VideoInfo._id}>
         <article className="watch-main">
-          <VideoPlayer key={videoId} url={VideoInfo.videoURL} poster={VideoInfo.thumbnail} />
+          <VideoPlayer url={VideoInfo.videoURL} poster={VideoInfo.thumbnail} />
           <h1 className="watch-title">{VideoInfo.title}</h1>
           {/* like, dislike, subscribe and others.... */}
-          <VideoInteractiveBar key={VideoInfo._id}
+          <VideoInteractiveBar
             postid={VideoInfo._id}
             channelid={VideoInfo.channel_id?._id}
             channelPicture={VideoInfo.channel_id?.channelPicture}

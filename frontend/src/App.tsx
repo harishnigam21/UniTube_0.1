@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Brand from "@/component/common/Brand";
+import CategoryBar from "@/component/common/CategoryBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Clapperboard, Compass, House, Menu, Moon, Plus, Search, Sun, UserRound, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -195,15 +196,7 @@ export default function App({ children }: { children: ReactNode }) {
           </nav>
         </aside>
         <main className="app-content" inert={drawerOpen}>
-          {showCategory && pathname === "/" && categories.length > 0 && <nav className="category-strip" aria-label="Video categories">
-            {categories.map((category) => {
-              const next = new URLSearchParams(params.toString());
-              next.delete("cursor");
-              if (category === "All") next.delete("category"); else next.set("category", category);
-              const active = (params.get("category") ?? "All") === category;
-              return <Link key={category} href={next.size ? "/?" + next : "/"} aria-current={active ? "page" : undefined}>{category}</Link>;
-            })}
-          </nav>}
+          {showCategory && pathname === "/" && categories.length > 0 && <CategoryBar categories={categories} query={params.toString()} />}
           {children}
         </main>
       </div>

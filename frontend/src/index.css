@@ -71,6 +71,12 @@ button:disabled {
   height: 0;
 }
 @theme {
+  --text-base: .875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.5rem;
+  --text-4xl: 1.75rem;
   /* --- Light Mode  --- */
   --color-bgprimary: #ffffff;
   --color-primary: #ff0033;

@@ -135,7 +135,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
               className="flex items-center icon"
               onClick={() => seCommentOption((prev) => !prev)}
             >
-              <HiOutlineDotsVertical className="text-xl" />
+              <HiOutlineDotsVertical className="text-base" />
             </div>
             {commentOption && (
               <div
@@ -149,7 +149,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
                       onClick={() => setShowUpdateSection(true)}
                     >
                       <div className="icon flex items-center">
-                        <MdOutlineModeEdit className="text-xl" />
+                        <MdOutlineModeEdit className="text-base" />
                       </div>
                       <span>Edit</span>
                     </div>
@@ -159,7 +159,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
                       onClick={handleDelete}
                     >
                       <div className="icon flex items-center">
-                        <MdOutlineDeleteOutline className="text-xl" />
+                        <MdOutlineDeleteOutline className="text-base" />
                       </div>
                       <span>Delete</span>
                     </div>
@@ -170,7 +170,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
                     onClick={handleReport}
                   >
                     <div className="icon flex items-center">
-                      <FiFlag className="text-xl" />
+                      <FiFlag className="text-base" />
                     </div>
                     <span className="mb-1.5">Report</span>
                   </div>
@@ -179,11 +179,11 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
             )}
           </div>
         </div>
-        <p className="text-[16px]">{comm.commentText}</p>
+        <p className="comment-text">{comm.commentText}</p>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <div className="icon flex gap-2 items-center" onClick={handleLike}>
             <span ref={likeRef}><BiSolidLike
-              className={`text-2xl transition-all ${
+              className={`text-base transition-all ${
                 comm.isLiked && "text-blue-600"
               }`}
             /></span>
@@ -194,7 +194,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
             onClick={handleDisLike}
           >
             <span ref={dislikeRef}><BiSolidDislike
-              className={`text-2xl transition-all ${
+              className={`text-base transition-all ${
                 comm.isDisliked && "text-red-600"
               }`}
             /></span>
@@ -208,7 +208,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
           {toggleReply && (
             <div className=" w-full basis-full">
               <PostComment
-                size={8}
+                compact
                 submitText={"Reply"}
                 parent={comm._id}
                 setToggleReply={setToggleReply}
