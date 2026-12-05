@@ -3,7 +3,7 @@ import PageSkeleton, { VideoCardSkeleton } from "../other/PageSkeleton";
 import FeedCard from "../common/FeedCard";
 import { useEffect, useState } from "react";
 import { stillThumbnailUrl } from "@/config";
-import { thumbnailTintProps } from "@/utils/thumbnailTint";
+import ImageWithFallback from "@/component/common/ImageWithFallback";
 import useApi from "@/hooks/Api";
 import { selectRecommendations } from "@/store/Selectors/videoSelectors";
 import { useAppSelector } from "@/store/hooks";
@@ -28,7 +28,7 @@ export default function VideoRecommendation({ id, tags, theater }: { id: string;
   if (!hasRecommendations && data === null && !error) {
     return <aside className="watch-recommendations" aria-label="Recommended videos">
       <h2>Up next</h2>
-      {theater ? <div className="video-grid" role="status" aria-label="Loading recommendations">
+      {theater ? <div className="video-grid video-grid-wide" role="status" aria-label="Loading recommendations">
         {Array.from({ length: 6 }, (_, index) => <VideoCardSkeleton key={index} />)}
       </div> : <PageSkeleton layout="recommendations" label="Loading recommendations" />}
     </aside>;
@@ -37,11 +37,11 @@ export default function VideoRecommendation({ id, tags, theater }: { id: string;
 
   return <aside className="watch-recommendations" aria-label="Recommended videos">
     <h2>Up next</h2>
-    {theater ? <div className="video-grid">
+    {theater ? <div className="video-grid video-grid-wide">
       {items.map((video) => <FeedCard video={video} key={video._id} />)}
     </div> : items.map((video) => <Link className="thumbnail-tint" key={video._id} href={"/watch?v=" + encodeURIComponent(video._id)}>
       <div className="feed-thumbnail">
-        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" {...thumbnailTintProps} />}
+        <ImageWithFallback src={video.thumbnail && stillThumbnailUrl(video.thumbnail)} name={video.title} loading="lazy" tint />
         {video.duration && <span className="duration">{video.duration}</span>}
       </div>
       <div><strong>{video.title}</strong><p>{video.channel_id?.channelName}</p></div>

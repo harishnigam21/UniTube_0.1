@@ -153,7 +153,7 @@ function prioritizeFeed(data: FeedRow[], interests: Awaited<ReturnType<typeof ge
   }
 
   const picks = data.map((video) => ({ video, score: score(video) }))
-    .sort((a, b) => b.score - a.score).slice(0, 2).map(({ video }) => video);
+    .sort((a, b) => b.score - a.score).slice(0, 3).map(({ video }) => video);
   const picked = new Set(picks);
   return [...picks, ...data.filter((video) => !picked.has(video))];
 }

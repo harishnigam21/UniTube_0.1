@@ -1,8 +1,7 @@
 import Loading from "@/component/other/Loading";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import dummyUploadAsset from "../../assets/images/dummy_upload.jpg";
-const dummyUpload = dummyUploadAsset.src;
+import ImageWithFallback from "@/component/common/ImageWithFallback";
 import { useAppDispatch as useDispatch } from "@/store/hooks";
 import { updateChannel } from "../../store/Slices/userSlice";
 import { addChannel } from "../../store/Slices/channelSlice";
@@ -37,7 +36,7 @@ export default function CreateChannel() {
 
   //state that preview to banner and picture
   const [preview, setPreview] = useState({
-    picture: dummyUpload,
+    picture: "",
   });
   useEffect(() => {
     const picture = preview.picture;
@@ -103,7 +102,7 @@ export default function CreateChannel() {
           setChannelName("");
           setChannelHandler("");
           setChannelPicture(null);
-          setPreview({ picture: dummyUpload });
+          setPreview({ picture: "" });
           handleNewMessage("Redirecting to your channel page....");
           navigate(`/channel/${data.data.channelHandler}`);
         }
@@ -135,11 +134,11 @@ export default function CreateChannel() {
       </header>
       <form className="workspace-panel create-channel-form" onSubmit={handleSubmit}>
         <label className="form-field">Profile picture
-          <img className="avatar create-channel-avatar" src={preview.picture} alt="Profile picture preview" />
+          <span className="avatar create-channel-avatar"><ImageWithFallback src={preview.picture} name={channelName} alt="Profile picture preview" /></span>
           <input type="file" accept="image/png,image/jpeg,image/webp,image/avif" required onChange={(event) => {
             const file = event.target.files?.[0];
             setChannelPicture(file ?? null);
-            setPreview({ picture: file ? URL.createObjectURL(file) : dummyUpload });
+            setPreview({ picture: file ? URL.createObjectURL(file) : "" });
           }} />
         </label>
         <label className="form-field">Channel name

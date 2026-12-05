@@ -1,6 +1,6 @@
 import type { VideoSummary } from "@/types";
-import { backendHost, stillThumbnailUrl } from "@/config";
-import { thumbnailTintProps } from "@/utils/thumbnailTint";
+import { mediaUrl, stillThumbnailUrl } from "@/config";
+import ImageWithFallback from "@/component/common/ImageWithFallback";
 import { HiDotsVertical } from "react-icons/hi";
 import { getDaysBetween } from "../../utils/getDate";
 import { millifyNum } from "../../utils/millify";
@@ -44,12 +44,8 @@ const Video = memo(function Video({ vid, type, handleNewMessage }: { vid: VideoS
       className="thumbnail-tint relative group flex flex-col gap-2 p-2 rounded-xl text-text icon backdrop-blur-2xl w-full"
     >
       <Link to={`/watch?v=${vid._id}`} className="relative overflow-hidden">
-        <img
-          {...thumbnailTintProps}
-          src={stillThumbnailUrl(vid.thumbnail)}
-          alt={`thumbnail for video`}
-          className="w-full rounded-xl object-cover object-center aspect-video"
-        />
+        <ImageWithFallback src={vid.thumbnail && stillThumbnailUrl(vid.thumbnail)} name={vid.title} tint
+          className="w-full rounded-xl object-cover object-center aspect-video" />
         <small className="absolute bottom-2 right-2 bg-black/60 rounded-md text-white py-0.5 px-3 font-medium">
           {vid.duration}
         </small>
@@ -57,13 +53,9 @@ const Video = memo(function Video({ vid, type, handleNewMessage }: { vid: VideoS
 
       <article className="flex gap-4">
         {type == "home" && (
-          <img
-            className="w-8 h-8 rounded-full object-cover object-center"
-            src={`${backendHost}/${
-              vid.channel_id?.channelPicture
-            }`}
-            alt={`channel name of ${vid._id}`}
-          />
+          <span className="avatar size-8"><ImageWithFallback
+            src={vid.channel_id?.channelPicture && mediaUrl(vid.channel_id.channelPicture)}
+            name={vid.channel_id?.channelName} /></span>
         )}
         <div className="flex flex-col">
           <strong className="text-xs sm:text-sm lg:text-base line-clamp-2">

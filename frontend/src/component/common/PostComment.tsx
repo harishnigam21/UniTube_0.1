@@ -1,4 +1,5 @@
 import { mediaUrl } from "@/config";
+import ImageWithFallback from "./ImageWithFallback";
 /* eslint-disable no-unused-vars */
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -55,17 +56,7 @@ export default function PostComment({
       <div
         className="avatar comment-composer-avatar" data-compact={compact}
       >
-        {user.pic ? (
-          <img
-            src={mediaUrl(user.pic)}
-            alt=""
-          />
-        ) : (
-          <>
-            <span>{user.firstname?.[0]?.toUpperCase()}</span>
-            <span>{user.lastname?.[0]?.toUpperCase()}</span>
-          </>
-        )}
+        <ImageWithFallback src={user.pic && mediaUrl(user.pic)} name={user.firstname || user.lastname} />
       </div>
       <article className="comment-composer-input">
         <input

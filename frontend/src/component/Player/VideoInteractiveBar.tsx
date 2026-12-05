@@ -3,6 +3,7 @@ import { useState } from "react";
 import { MessageCircle, UserCheck, UserPlus, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { brand } from "@/brand";
 import { mediaUrl } from "@/config";
+import ImageWithFallback from "@/component/common/ImageWithFallback";
 import useApi from "@/hooks/Api";
 import { millifyNum } from "../../utils/millify";
 
@@ -24,7 +25,6 @@ interface Props {
 export default function VideoInteractiveBar({ channelid, postid, channelPicture, channelHandler, channelName, subscriber, isSubscribed, likes, isliked, isDisLiked, handleNewMessage, onOpenComments }: Props) {
   const [reactions, setReactions] = useState({ likes: likes ?? 0, liked: Boolean(isliked), disliked: Boolean(isDisLiked) });
   const [subscription, setSubscription] = useState({ count: subscriber ?? 0, active: Boolean(isSubscribed) });
-  const [brokenPicture, setBrokenPicture] = useState(false);
   const { loading, sendRequest } = useApi();
   const creator = channelName ?? brand.name + " creator";
   const channelHref = channelHandler ? "/channel/" + encodeURIComponent(channelHandler) : null;
@@ -73,7 +73,7 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
   return (
     <div className="watch-toolbar">
       <div className="watch-creator">
-        <span className="avatar">{channelPicture && !brokenPicture ? <img src={mediaUrl(channelPicture)} alt="" onError={() => setBrokenPicture(true)} /> : creator[0]?.toUpperCase()}</span>
+        <span className="avatar"><ImageWithFallback src={channelPicture && mediaUrl(channelPicture)} name={creator} /></span>
         <div className="watch-creator-name">
           {channelHref ? <Link href={channelHref}>{creator}</Link> : <strong>{creator}</strong>}
           <small>{millifyNum(subscription.count)} subscribers</small>

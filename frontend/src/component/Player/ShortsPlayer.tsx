@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
+import ImageWithFallback from "@/component/common/ImageWithFallback";
 import useApi from "@/hooks/Api";
 import { useAppSelector } from "@/store/hooks";
 import { usePageContext } from "@/navigation";
@@ -151,7 +152,7 @@ export default function ShortsPlayer({ initialId, initialFeed }: { initialId: st
                 {clip.id === activeId
                   ? <ActiveShort clip={clip} muted={muted} setMuted={setMuted} getFullscreenTarget={getFullscreenTarget} />
                   : <div className="shorts-stage">
-                    {clip.summary?.thumbnail && <img src={stillThumbnailUrl(clip.summary.thumbnail)} alt="" loading="lazy" />}
+                    <ImageWithFallback className="shorts-stage-thumbnail" src={clip.summary?.thumbnail && stillThumbnailUrl(clip.summary.thumbnail)} name={clip.summary?.title} loading="lazy" />
                   </div>}
               </div>
             </article>)}
@@ -198,11 +199,11 @@ function ActiveShort({ clip, muted, setMuted, getFullscreenTarget }: {
 
   return <>
     <div className="shorts-stage">
-      {video ? <VideoPlayer short postId={video._id} url={video.videoURL} poster={thumbnail} initiallyMuted={muted} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
+      {video ? <VideoPlayer short postId={video._id} url={video.videoURL} poster={thumbnail} title={video.title} initiallyMuted={muted} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
         onViewRecorded={(views) => setVideo((current) => current ? { ...current, views } : current)}
         onError={() => { setVideo(null); setError("Could not play this short."); }} />
         : <>
-          {thumbnail && <img src={stillThumbnailUrl(thumbnail)} alt="" />}
+          <ImageWithFallback className="shorts-stage-thumbnail" src={thumbnail && stillThumbnailUrl(thumbnail)} name={title} />
           <div className="shorts-media-state">
             {error ? <div role="alert"><p>{error}</p><button type="button" className="action-button" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Try again</button></div>
               : <span role="status" className="sr-only">Loading short</span>}
@@ -212,7 +213,7 @@ function ActiveShort({ clip, muted, setMuted, getFullscreenTarget }: {
     </div>
     {title && video && <div className="shorts-caption">
         {video?.channel_id?.channelHandler && <Link href={"/channel/" + encodeURIComponent(video.channel_id.channelHandler)}>
-          {video.channel_id.channelPicture && <img src={mediaUrl(video.channel_id.channelPicture)} alt="" />}
+          <ImageWithFallback className="avatar shorts-creator-avatar" src={video.channel_id.channelPicture && mediaUrl(video.channel_id.channelPicture)} name={video.channel_id.channelName || video.channel_id.channelHandler} />
           <span>{video.channel_id.channelName ?? video.channel_id.channelHandler}</span>
         </Link>}
         <h2>{title}</h2>

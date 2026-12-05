@@ -1,4 +1,5 @@
 import { mediaUrl } from "@/config";
+import ImageWithFallback from "@/component/common/ImageWithFallback";
 import type { ChannelDetail, ChannelTab, VideoFeed } from "@/types";
 import { useEffect } from "react";
 import { useState } from "react";
@@ -26,7 +27,6 @@ export default function Channel() {
   const fieldListed = ["home", ...postTabs] as const;
   //state that manages description toggle
   const [showDescription, setShowDescription] = useState(false);
-  const [brokenPicture, setBrokenPicture] = useState(false);
   const { handler: routeHandler } = useParams<{ handler: string }>();
   const handler = routeHandler.replace(/^%40/i, "@");
   const dispatch = useDispatch();
@@ -38,7 +38,6 @@ export default function Channel() {
     let active = true;
     setFieldSelected("home");
     setShowDescription(false);
-    setBrokenPicture(false);
     dispatch(setSelectedChannel({ items: null }));
     sendRequest<{ data: ChannelDetail }>(`channel/${encodeURIComponent(handler)}`, "GET").then((result) => {
       if (active && result.success) {
@@ -95,13 +94,11 @@ export default function Channel() {
     <section className="workspace channel-workspace">
       <header className="channel-profile">
         <div className="channel-profile-cover">
-          {selectedChannel.channelBanner && <img src={mediaUrl(selectedChannel.channelBanner)} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
+          <ImageWithFallback src={selectedChannel.channelBanner && mediaUrl(selectedChannel.channelBanner)} name={selectedChannel.channelName} />
         </div>
         <div className="channel-profile-body">
           <div className="avatar channel-profile-avatar">
-            {selectedChannel.channelPicture && !brokenPicture
-              ? <img src={mediaUrl(selectedChannel.channelPicture)} alt="" onError={() => setBrokenPicture(true)} />
-              : selectedChannel.channelName[0]?.toUpperCase()}
+            <ImageWithFallback src={selectedChannel.channelPicture && mediaUrl(selectedChannel.channelPicture)} name={selectedChannel.channelName} />
           </div>
           <div className="channel-profile-copy">
             <h1>{selectedChannel.channelName}</h1>

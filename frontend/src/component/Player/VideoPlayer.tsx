@@ -2,6 +2,7 @@ import { Captions, Maximize, Minimize, Pause, Play, RectangleHorizontal, RotateC
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import Loading from "../other/Loading";
+import ImageWithFallback from "../common/ImageWithFallback";
 import { ShortStageSkeleton } from "./ShortsSkeleton";
 import usePlaybackView from "./usePlaybackView";
 
@@ -10,6 +11,7 @@ interface Props {
   url: string;
   onViewRecorded?: (views: number) => void;
   poster?: string;
+  title: string;
   short?: boolean;
   initiallyMuted?: boolean;
   onMuteChange?: (muted: boolean) => void;
@@ -35,7 +37,7 @@ function captionTracks(media: HTMLVideoElement) {
 }
 
 export default function VideoPlayer({
-  postId, url, poster, short, initiallyMuted = false, onMuteChange, onError,
+  postId, url, poster, title, short, initiallyMuted = false, onMuteChange, onError,
   onViewRecorded, getFullscreenTarget, theater, onToggleTheater,
 }: Props) {
   const player = useRef<HTMLDivElement>(null);
@@ -45,6 +47,7 @@ export default function VideoPlayer({
   const activityTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
+  const [showPoster, setShowPoster] = useState(true);
   const [buffering, setBuffering] = useState(false);
   const [failed, setFailed] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -254,18 +257,18 @@ export default function VideoPlayer({
       tabIndex={short ? undefined : 0} role={short ? undefined : "group"} aria-label={short ? undefined : "Video player"}
       data-controls={controlsVisible || !playing || buffering} onKeyDown={handleKeyDown}
       onPointerMove={short ? undefined : showControls} onPointerDown={short ? undefined : showControls}>
-      <video ref={video} src={mediaUrl(url)} poster={poster ? stillThumbnailUrl(poster) : undefined}
+      <video ref={video} src={mediaUrl(url)}
         muted={muted} loop={short} autoPlay={short} playsInline preload={short ? "auto" : "metadata"}
         disablePictureInPicture disableRemotePlayback onContextMenu={(event) => event.preventDefault()}
         onClick={handleVideoClick}
         onDoubleClick={short ? undefined : () => { clearTimeout(clickTimer.current); void toggleFullscreen(); }}
         onPlay={() => { setPlaying(true); showControls(); }}
-        onPlaying={() => { setPlaying(true); setBuffering(false); }}
+        onPlaying={() => { setPlaying(true); setBuffering(false); setShowPoster(false); }}
         onPause={() => { setPlaying(false); setBuffering(false); }}
         onEnded={() => { setPlaying(false); setBuffering(false); }}
         onWaiting={(event) => setBuffering(!event.currentTarget.paused)}
         onCanPlay={() => { setReady(true); setBuffering(false); }}
-        onSeeked={() => setBuffering(false)}
+        onSeeked={() => { setBuffering(false); setShowPoster(false); }}
         onLoadedMetadata={(event) => {
           const { videoWidth, videoHeight } = event.currentTarget;
           if (short && videoWidth && videoHeight) setVideoRatio(videoWidth / videoHeight);
@@ -281,6 +284,7 @@ export default function VideoPlayer({
         onVolumeChange={(event) => updateVolume(event.currentTarget)}
         onError={() => { setPlaying(false); setBuffering(false); setFailed(true); onError?.(); }}
       />
+      {showPoster && <ImageWithFallback className="media-poster" src={poster && stillThumbnailUrl(poster)} name={title} />}
       {short && !ready && <><ShortStageSkeleton /><span role="status" className="sr-only">Loading video</span></>}
       {!short && (buffering
         ? <div className="watch-player-status" role="status" aria-label="Buffering video"><Loading /></div>

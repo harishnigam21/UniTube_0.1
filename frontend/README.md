@@ -7,7 +7,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The Express backend runs separately. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_BACKEND_HOST` if the API address differs from the local default. Existing environments can still use `VITE_BACKEND_HOST`.
+Open http://localhost:3000. The Express backend runs separately. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_BACKEND_HOST` if the API address differs from the local default.
 
 ## Server-rendered feed
 
@@ -31,4 +31,8 @@ Add these public variables to `frontend/.env.local` or `frontend/.env`.
 
 Restart the development server after changing these values. Rebuild in production because Next.js embeds public variables at build time.
 
-Run `npm run typecheck` to check types. Run `npm run build` followed by `npm start` to serve a production build.
+## Production
+
+Set `NEXT_PUBLIC_BACKEND_HOST` before running `npm run build`. Use the HTTPS API URL reachable by visitors' browsers for a public deployment. Set `BACKEND_INTERNAL_URL` on the Next.js server only if it needs a different address for SSR, same-origin auth, or thumbnail requests.
+
+Run `npm start` to serve the production build. Run `npm run typecheck` to check types independently.

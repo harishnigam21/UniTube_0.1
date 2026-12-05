@@ -1,5 +1,6 @@
 import Loading from "../other/Loading";
 import StillImagePreview from "../other/StillImagePreview";
+import ImageWithFallback from "../common/ImageWithFallback";
 import { stillThumbnailUrl } from "@/config";
 import type { VideoSummary } from "@/types";
 import { useEffect, useState } from "react";
@@ -335,13 +336,10 @@ export default function UpdatePost({
           {/* thumbnail */}
           <article className="relative flex gap-2 items-center justify-center">
             <div
-              className="relative border border-border w-full h-full min-h-50 rounded-md overflow-hidden bg-cover bg-center"
-              style={{
-                backgroundImage: typeof preview.thumbnail === "string" && preview.thumbnail ? `url(${stillThumbnailUrl(preview.thumbnail)})` : undefined,
-                backgroundColor: "#1a1a1a",
-              }}
+              className="relative border border-border w-full h-full min-h-50 rounded-md overflow-hidden bg-bgprimary"
             >
-              {typeof preview.thumbnail !== "string" && <StillImagePreview file={preview.thumbnail} />}
+              {typeof preview.thumbnail !== "string" ? <StillImagePreview file={preview.thumbnail} name={vid.title} />
+                : <ImageWithFallback src={preview.thumbnail && stillThumbnailUrl(preview.thumbnail)} name={vid.title} className="still-image-preview" alt="Thumbnail preview" />}
               <ImCross
                 className="icon absolute top-1 right-1 text-2xl text-red-500"
                 onClick={() => {

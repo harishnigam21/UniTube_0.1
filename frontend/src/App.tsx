@@ -29,6 +29,8 @@ import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { changeLoginStatus } from "./store/Slices/userSlice";
 import useApi from "./hooks/Api";
 import { useOutsideClick } from "./hooks/useOutsideClick";
+import ImageWithFallback from "@/component/common/ImageWithFallback";
+import { mediaUrl } from "@/config";
 
 const sections = [
   { href: "/", label: "Home", icon: House, type: null },
@@ -310,9 +312,7 @@ export default function App({ children }: { children: ReactNode }) {
               </Link>
               <details ref={accountMenu} className="account-menu">
                 <summary className="avatar" aria-label="Account menu">
-                  {user.firstname?.[0]?.toUpperCase() || (
-                    <UserRound size={18} />
-                  )}
+                  <ImageWithFallback src={user.pic && mediaUrl(user.pic)} name={user.firstname || user.lastname} />
                 </summary>
                 <div>
                   <Link href="/channel/view">My channels</Link>

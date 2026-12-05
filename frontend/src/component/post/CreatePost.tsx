@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { backendHost } from "@/config";
 import type { ChannelSummary } from "@/types";
-import { Film, Image as ImageIcon, X } from "lucide-react";
+import { Film, X } from "lucide-react";
 import { useNavigate, usePageContext } from "@/navigation";
 import useApi from "../../hooks/Api";
 import Loading from "../other/Loading";
 import StillImagePreview from "../other/StillImagePreview";
+import { ImageInitial } from "../common/ImageWithFallback";
 import PageSkeleton from "../other/PageSkeleton";
 import { useAppSelector as useSelector } from "@/store/hooks";
 export default function CreatePost() {
@@ -279,7 +280,7 @@ export default function CreatePost() {
             }} />
           </label>
           <label className="form-field">Thumbnail
-            <span className="upload-preview">{typeof postInfo.thumbnail !== "string" ? <StillImagePreview file={postInfo.thumbnail} /> : <ImageIcon size={28} aria-hidden="true" />}</span>
+            <span className="upload-preview">{typeof postInfo.thumbnail !== "string" ? <StillImagePreview file={postInfo.thumbnail} name={postInfo.title} /> : <ImageInitial name={postInfo.title} className="still-image-preview" />}</span>
             <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" required onChange={(event) => {
               const file = event.target.files?.[0];
               setPostInfo((previous) => ({ ...previous, thumbnail: file ?? "" }));

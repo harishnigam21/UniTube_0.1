@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Trash2 } from "lucide-react";
 import { mediaUrl } from "@/config";
+import ImageWithFallback from "@/component/common/ImageWithFallback";
 import type { ChannelSummary } from "@/types";
 import { useAppDispatch } from "@/store/hooks";
 import { deleteChannelID } from "@/store/Slices/userSlice";
@@ -13,7 +14,6 @@ export default function ChannelCards({ channel, handleNewMessage }: { channel: C
   const dispatch = useAppDispatch();
   const { loading, sendRequest } = useApi();
   const [confirming, setConfirming] = useState(false);
-  const [brokenImage, setBrokenImage] = useState(false);
 
   async function remove() {
     const result = await sendRequest<{ data: string; message: string }>("delete_channel/" + channel._id, "DELETE", null, {}, false);
@@ -28,9 +28,9 @@ export default function ChannelCards({ channel, handleNewMessage }: { channel: C
 
   return (
     <article className="channel-card">
-      <div className="channel-card-cover">{channel.channelBanner && <img src={mediaUrl(channel.channelBanner)} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />}</div>
+      <div className="channel-card-cover"><ImageWithFallback src={channel.channelBanner && mediaUrl(channel.channelBanner)} name={channel.channelName} loading="lazy" /></div>
       <div className="channel-card-body">
-        <span className="avatar channel-card-avatar">{channel.channelPicture && !brokenImage ? <img src={mediaUrl(channel.channelPicture)} alt="" loading="lazy" onError={() => setBrokenImage(true)} /> : channel.channelName[0]?.toUpperCase()}</span>
+        <span className="avatar channel-card-avatar"><ImageWithFallback src={channel.channelPicture && mediaUrl(channel.channelPicture)} name={channel.channelName} loading="lazy" /></span>
         <h2>{channel.channelName}</h2>
         <p>{channel.channelHandler}</p>
         <div className="channel-card-counts"><span>{channel.subscribers ?? 0} subscribers</span><span>{channel.posts ?? 0} posts</span></div>

@@ -93,6 +93,7 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
   }
 
   const remainingVideos = mixedFeed ? items.slice(homeFeaturedCount) : items;
+  const extraFeatured = mixedFeed ? items[homeFeaturedCount - 1] : undefined;
   const title = mixedFeed ? "For you" : query ? `Results for “${query}”` : type === "short" ? "Shorts" : type === "podcast" ? "Podcasts" : category && category !== "All" ? category : "Latest videos";
   return (
     <section className="video-feed" aria-label={title}>
@@ -105,17 +106,19 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
         : items.length === 0 ? <>{shortsShelf}<div className="feed-empty"><Clapperboard size={38} /><h2>{query ? "No matching videos" : "No videos here yet"}</h2>{query ? <Link href="/" className="action-button">Browse all videos</Link> : signedIn && <Link href="/post/create" className="action-button">Create a post</Link>}</div></>
         : <>
           {mixedFeed && <>
-            <div className="video-grid home-featured">
-              {items.slice(0, homeFeaturedCount).map((video) => <FeedCard key={video._id} video={video} />)}
+            <div className="video-grid video-grid-wide home-featured">
+              {items.slice(0, homeFeaturedCount - 1).map((video) => <FeedCard key={video._id} video={video} />)}
+              {extraFeatured && <div className="home-wide-only"><FeedCard video={extraFeatured} /></div>}
             </div>
             {shortsShelf}
           </>}
-          {remainingVideos.length > 0 && <>
+          {(remainingVideos.length > 0 || extraFeatured) && <div className={remainingVideos.length ? undefined : "home-narrow-only"}>
             {mixedFeed && <div className="feed-heading"><h2 className="home-section-title"><Clock aria-hidden="true" />Latest videos</h2></div>}
-            <div className={type === "short" ? "video-grid shorts-grid" : "video-grid"}>
+            <div className={mixedFeed ? "video-grid video-grid-wide" : type === "short" ? "video-grid shorts-grid" : "video-grid"}>
+              {extraFeatured && <div className="home-narrow-only"><FeedCard video={extraFeatured} /></div>}
               {remainingVideos.map((video) => <FeedCard key={video._id} video={video} />)}
             </div>
-          </>}
+          </div>}
           {cursor && <div className="feed-pagination">
             <button type="button" className="action-button" disabled={moreLoading} onClick={loadMore}>{moreLoading && <Loading small />}{moreLoading ? "Loading…" : "Load more"}</button>
             {moreError && <p role="alert">Couldn’t load more videos. Try again.</p>}
