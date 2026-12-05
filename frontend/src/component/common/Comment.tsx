@@ -208,6 +208,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
           {toggleReply && (
             <div className=" w-full basis-full">
               <PostComment
+                postid={postid}
                 compact
                 submitText={"Reply"}
                 parent={comm._id}

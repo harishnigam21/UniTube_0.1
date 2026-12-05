@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useState } from "react";
-import { Share2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { MessageCircle, UserCheck, UserPlus, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { brand } from "@/brand";
 import { mediaUrl } from "@/config";
 import useApi from "@/hooks/Api";
@@ -17,10 +17,11 @@ interface Props {
   likes: number;
   isliked: boolean;
   isDisLiked: boolean;
+  onOpenComments?: () => void;
   handleNewMessage: (message: string) => void;
 }
 
-export default function VideoInteractiveBar({ channelid, postid, channelPicture, channelHandler, channelName, subscriber, isSubscribed, likes, isliked, isDisLiked, handleNewMessage }: Props) {
+export default function VideoInteractiveBar({ channelid, postid, channelPicture, channelHandler, channelName, subscriber, isSubscribed, likes, isliked, isDisLiked, handleNewMessage, onOpenComments }: Props) {
   const [reactions, setReactions] = useState({ likes: likes ?? 0, liked: Boolean(isliked), disliked: Boolean(isDisLiked) });
   const [subscription, setSubscription] = useState({ count: subscriber ?? 0, active: Boolean(isSubscribed) });
   const [brokenPicture, setBrokenPicture] = useState(false);
@@ -58,6 +59,16 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
       if (!(error instanceof DOMException && error.name === "AbortError")) handleNewMessage("Unable to share this video.");
     }
   }
+
+  if (onOpenComments) return (
+    <div className="shorts-actions" role="group" aria-label="Short actions">
+      <button type="button" aria-label={"Like, " + reactions.likes + " likes"} aria-pressed={reactions.liked} disabled={loading} onClick={() => react("like")}><ThumbsUp size={19} /><span>{millifyNum(reactions.likes)}</span></button>
+      <button type="button" aria-pressed={reactions.disliked} disabled={loading} onClick={() => react("dislike")}><ThumbsDown size={19} /><span>Dislike</span></button>
+      {channelid && <button type="button" aria-pressed={subscription.active} disabled={loading} onClick={subscribe}>{subscription.active ? <UserCheck size={19} /> : <UserPlus size={19} />}<span>{subscription.active ? "Subscribed" : "Subscribe"}</span></button>}
+      <button type="button" onClick={onOpenComments}><MessageCircle size={19} /><span>Comments</span></button>
+      <button type="button" onClick={share}><Share2 size={19} /><span>Share</span></button>
+    </div>
+  );
 
   return (
     <div className="watch-toolbar">

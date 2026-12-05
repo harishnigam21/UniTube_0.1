@@ -7,6 +7,7 @@ import { useAppDispatch as useDispatch, useAppSelector as useSelector } from "@/
 import { addItemComment } from "../../store/Slices/videoSlice";
 import useApi from "../../hooks/Api";
 export default function PostComment({
+  postid,
   compact = false,
   submitText,
   parent,
@@ -14,6 +15,7 @@ export default function PostComment({
   setToggleReplies,
   handleNewMessage,
 }: {
+  postid: string;
   compact?: boolean;
   submitText: string;
   parent: string | null;
@@ -22,7 +24,6 @@ export default function PostComment({
   handleNewMessage: (message: string) => void;
 }) {
   const { loading, sendRequest } = useApi();
-  const postid = useSelector((store) => store.videos.selectedItem?._id);
   const user = useSelector((store) => store.user.userInfo);
   const dispatch = useDispatch();
   const [showBtn, setShowBtn] = useState(false);

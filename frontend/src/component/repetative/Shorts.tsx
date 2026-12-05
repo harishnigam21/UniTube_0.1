@@ -41,7 +41,7 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
     <article
       className={`relative group flex flex-col rounded-xl overflow-hidden gap-2 p-2 icon ${nature == "scroll" ? "min-w-40 max-w-40 sm:min-w-50 sm:max-w-50 lg:min-w-60 lg:max-w-60" : "w-full"}  backdrop-blur-[1000px]`}
     >
-      <Link to={`/watch?v=${srt._id}`} className="relative overflow-hidden">
+      <Link to={"/shorts?v=" + encodeURIComponent(srt._id)} className="relative overflow-hidden">
         <img
           src={stillThumbnailUrl(srt.thumbnail)}
           alt={`thumbnail for short`}

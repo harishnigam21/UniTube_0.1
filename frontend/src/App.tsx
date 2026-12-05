@@ -14,7 +14,7 @@ import { useOutsideClick } from "./hooks/useOutsideClick";
 
 const sections = [
   { href: "/", label: "Home", icon: House, type: null },
-  { href: "/?type=short", label: "Shorts", icon: Clapperboard, type: "short" },
+  { href: "/shorts", label: "Shorts", icon: Clapperboard, type: "short" },
   { href: "/?type=podcast", label: "Podcasts", icon: Compass, type: "podcast" },
 ];
 
@@ -190,7 +190,7 @@ export default function App({ children }: { children: ReactNode }) {
         <aside ref={navigation} className="app-nav" id="main-navigation" inert={!navOpen} aria-hidden={!navOpen}>
           <nav aria-label="Browse">
             {sections.map(({ href, label, icon: Icon, type: sectionType }) => (
-              <Link key={href} href={href} aria-current={pathname === "/" && type === sectionType ? "page" : undefined} title={compactSidebar ? label : undefined} onClick={() => { if (!desktop) closeDrawer(); }}><Icon size={20} aria-hidden="true" /><span>{label}</span></Link>
+              <Link key={href} href={href} aria-current={(href === "/shorts" && pathname === "/shorts") || (pathname === "/" && type === sectionType) ? "page" : undefined} title={compactSidebar ? label : undefined} onClick={() => { if (!desktop) closeDrawer(); }}><Icon size={20} aria-hidden="true" /><span>{label}</span></Link>
             ))}
             {signedIn && <Link href="/channel/view" aria-current={pathname === "/channel/view" ? "page" : undefined} title={compactSidebar ? "My channels" : undefined} onClick={() => { if (!desktop) closeDrawer(); }}><UserRound size={20} aria-hidden="true" /><span>My channels</span></Link>}
           </nav>

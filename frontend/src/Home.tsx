@@ -115,7 +115,7 @@ export default function Home({ filterKey, initialFeed, category, type, query }: 
 function FeedCard({ video }: { video: VideoSummary }) {
   const channel = video.channel_id;
   return <article className="feed-card">
-    <Link href={"/watch?v=" + encodeURIComponent(video._id)} className="feed-card-link">
+    <Link href={(video.type === "short" ? "/shorts?v=" : "/watch?v=") + encodeURIComponent(video._id)} className="feed-card-link">
       <div className="feed-thumbnail">
         {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" />}
         {video.duration && <span className="duration">{video.duration}</span>}

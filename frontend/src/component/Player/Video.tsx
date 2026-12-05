@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppSelector as useSelector, useAppDispatch as useDispatch } from "@/store/hooks";
-import { usePageContext } from "@/navigation";
+import { useNavigate, usePageContext } from "@/navigation";
 import VideoComment from "./VideoComment";
 import VideoDescription from "./VideoDescription";
 import VideoInteractiveBar from "./VideoInteractiveBar";
@@ -12,6 +12,7 @@ import useApi from "../../hooks/Api";
 import PageSkeleton from "../other/PageSkeleton";
 export default function Video() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { error, loading, sendRequest } = useApi();
   const { setSidebarToggle, handleNewMessage } = usePageContext();
   const VideoInfo = useSelector((store) => store.videos.selectedItem);
@@ -25,6 +26,10 @@ export default function Video() {
     sendRequest(`post/${encodeURIComponent(videoId)}`, "GET").then((result) => {
       const data = result?.data;
       if (active && result.success) {
+        if (data.data.type === "short") {
+          navigate("/shorts?v=" + encodeURIComponent(videoId), { replace: true });
+          return;
+        }
         dispatch(
           setSelectedItem({
             selectedItem: data.data,
@@ -33,7 +38,7 @@ export default function Video() {
       }
     });
     return () => { active = false; dispatch(setSelectedItem({ selectedItem: null })); };
-  }, [dispatch, videoId, sendRequest]);
+  }, [dispatch, navigate, videoId, sendRequest]);
 
   //handle sidebar behavior
   useEffect(() => {

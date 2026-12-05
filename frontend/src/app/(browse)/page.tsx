@@ -1,27 +1,9 @@
 import { Suspense } from "react";
 import Home from "@/Home";
 import PageSkeleton from "@/component/other/PageSkeleton";
-import { getServerSession, internalBackend } from "@/server/session";
-import type { VideoFeed } from "@/types";
+import { fetchVideoFeed } from "@/server/videoFeed";
 
 type FeedParams = Record<string, string | string[] | undefined>;
-
-async function fetchInitialFeed(filterKey: string): Promise<VideoFeed | null> {
-  const session = await getServerSession();
-  if (!session) return null;
-  try {
-    const response = await fetch(internalBackend + "/posts?" + filterKey, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-      redirect: "error",
-      headers: { Authorization: "Bearer " + session.acTk },
-    });
-    if (!response.ok) return null;
-    return await response.json() as VideoFeed;
-  } catch {
-    return null;
-  }
-}
 
 export default async function FeedPage({ searchParams }: { searchParams: Promise<FeedParams> }) {
   const params = await searchParams;
@@ -45,6 +27,6 @@ async function FeedContent({ filterKey, category, type, query }: {
   type: string | null;
   query: string | null;
 }) {
-  const initialFeed = await fetchInitialFeed(filterKey);
+  const initialFeed = await fetchVideoFeed(filterKey);
   return <Home filterKey={filterKey} initialFeed={initialFeed} category={category} type={type} query={query} />;
 }
