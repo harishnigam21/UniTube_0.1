@@ -1,6 +1,6 @@
 import Loading from "./Loading";
 
-type Layout = "feed" | "watch" | "channels" | "channel" | "upload" | "comments" | "recommendations" | "account";
+type Layout = "feed" | "watch" | "channels" | "channel" | "upload" | "channel-form" | "comments" | "recommendations" | "account";
 
 function Lines() {
   return <div className="skeleton-lines"><span className="skeleton-bar" /><span className="skeleton-bar" /></div>;
@@ -52,6 +52,7 @@ export default function PageSkeleton({ layout = "feed", label = "Loading", short
           <div className="workspace-panel"><Fields /></div>
           <div className="workspace-panel skeleton-media"><div className="upload-preview skeleton-block" /><div className="upload-preview skeleton-block" /></div>
         </div></>}
+        {layout === "channel-form" && <div className="workspace create-channel-workspace"><div className="skeleton-heading skeleton-block" /><div className="workspace-panel"><Fields /></div></div>}
         {layout === "comments" && <Rows />}
         {layout === "recommendations" && <Rows recommendations />}
         {layout === "account" && <div className="account-page skeleton-account"><div className="account-card"><div><div className="skeleton-heading skeleton-block" /><Lines /></div><Fields /></div></div>}

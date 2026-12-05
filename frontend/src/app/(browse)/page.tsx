@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Home from "@/Home";
+import PageSkeleton from "@/component/other/PageSkeleton";
 import { getServerSession, internalBackend } from "@/server/session";
 import type { VideoFeed } from "@/types";
 
@@ -30,6 +32,19 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   if (category) filter.set("category", category);
   if (query) filter.set("q", query);
   const filterKey = filter.toString();
+  return (
+    <Suspense key={filterKey} fallback={<PageSkeleton label="Loading videos" shorts={type === "short"} />}>
+      <FeedContent filterKey={filterKey} category={category} type={type} query={query} />
+    </Suspense>
+  );
+}
+
+async function FeedContent({ filterKey, category, type, query }: {
+  filterKey: string;
+  category: string | null;
+  type: string | null;
+  query: string | null;
+}) {
   const initialFeed = await fetchInitialFeed(filterKey);
-  return <Home key={filterKey} filterKey={filterKey} initialFeed={initialFeed} category={category} type={type} query={query} />;
+  return <Home filterKey={filterKey} initialFeed={initialFeed} category={category} type={type} query={query} />;
 }
