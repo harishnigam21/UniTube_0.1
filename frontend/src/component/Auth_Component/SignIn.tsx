@@ -1,4 +1,6 @@
 "use client";
+import Loading from "@/component/other/Loading";
+
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -57,7 +59,7 @@ export default function SignIn() {
         {error && <p className="account-error" role="alert">{error}</p>}
         <div className="account-actions">
           <Link href={"/register?next=" + encodeURIComponent(destination)}>Create account</Link>
-          <button className="account-primary" type="submit" disabled={loading}>{loading ? "Signing in…" : step === "email" ? "Continue" : "Sign in"}</button>
+          <button className="account-primary" type="submit" disabled={loading}>{loading && <Loading small />}{loading ? "Signing in…" : step === "email" ? "Continue" : "Sign in"}</button>
         </div>
       </form>
     </AccountLayout>

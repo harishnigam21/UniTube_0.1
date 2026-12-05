@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import App from "@/App";
+import PageSkeleton from "@/component/other/PageSkeleton";
 
 export default function BrowseLayout({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<p className="app-loading" role="status">Loading…</p>}><App>{children}</App></Suspense>;
+  return <Suspense fallback={<PageSkeleton />}><App>{children}</App></Suspense>;
 }

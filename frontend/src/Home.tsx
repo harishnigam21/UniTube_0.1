@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import Loading from "@/component/other/Loading";
+import PageSkeleton from "@/component/other/PageSkeleton";
 import { brand } from "@/brand";
-import { Clapperboard, Film, Play } from "lucide-react";
+import { Clapperboard, Film } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { mediaUrl } from "./config";
+import { mediaUrl, stillThumbnailUrl } from "./config";
 import useApi from "./hooks/Api";
 import { usePageContext } from "./navigation";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
@@ -93,7 +95,7 @@ export default function Home({ filterKey, initialFeed, category, type, query }: 
   return (
     <section className="video-feed" aria-label={title}>
       <div className="feed-heading"><h1>{title}</h1></div>
-      {state === "loading" ? <div className="video-grid" role="status" aria-label="Loading videos">{Array.from({ length: 6 }, (_, index) => <div className="video-skeleton" key={index}><div /><span /><span /></div>)}</div>
+      {state === "loading" ? <PageSkeleton label="Loading videos" shorts={type === "short"} showHeading={false} />
         : state === "guest" ? <div className="feed-empty"><Film size={38} /><h2>Sign in to watch and explore</h2><Link className="action-button" href="/login">Sign in</Link></div>
         : state === "error" ? <div className="feed-empty" role="alert"><Film size={38} /><h2>Videos couldn’t load</h2><button className="action-button" onClick={() => window.location.reload()}>Try again</button></div>
         : items.length === 0 ? <div className="feed-empty"><Clapperboard size={38} /><h2>{query ? "No matching videos" : "No videos here yet"}</h2>{query ? <Link href="/" className="action-button">Browse all videos</Link> : signedIn && <Link href="/post/create" className="action-button">Create a post</Link>}</div>
@@ -102,7 +104,7 @@ export default function Home({ filterKey, initialFeed, category, type, query }: 
             {items.map((video) => <FeedCard key={video._id} video={video} />)}
           </div>
           {cursor && <div className="feed-pagination">
-            <button type="button" className="action-button" disabled={moreLoading} onClick={loadMore}>{moreLoading ? "Loading…" : "Load more"}</button>
+            <button type="button" className="action-button" disabled={moreLoading} onClick={loadMore}>{moreLoading && <Loading small />}{moreLoading ? "Loading…" : "Load more"}</button>
             {moreError && <p role="alert">Couldn’t load more videos. Try again.</p>}
           </div>}
         </>}
@@ -115,8 +117,7 @@ function FeedCard({ video }: { video: VideoSummary }) {
   return <article className="feed-card">
     <Link href={"/watch?v=" + encodeURIComponent(video._id)} className="feed-card-link">
       <div className="feed-thumbnail">
-        {video.thumbnail && <img src={mediaUrl(video.thumbnail)} alt="" loading="lazy" />}
-        <span className="thumbnail-play" aria-hidden="true"><Play size={22} fill="currentColor" /></span>
+        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" />}
         {video.duration && <span className="duration">{video.duration}</span>}
       </div>
       <div className="feed-card-details">
