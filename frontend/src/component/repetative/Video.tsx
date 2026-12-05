@@ -1,5 +1,6 @@
 import type { VideoSummary } from "@/types";
 import { backendHost, stillThumbnailUrl } from "@/config";
+import { thumbnailTintProps } from "@/utils/thumbnailTint";
 import { HiDotsVertical } from "react-icons/hi";
 import { getDaysBetween } from "../../utils/getDate";
 import { millifyNum } from "../../utils/millify";
@@ -40,10 +41,11 @@ const Video = memo(function Video({ vid, type, handleNewMessage }: { vid: VideoS
     />
   ) : (
     <article
-      className={`relative group flex flex-col gap-2 p-2 rounded-xl text-text icon backdrop-blur-2xl w-full`}
+      className="thumbnail-tint relative group flex flex-col gap-2 p-2 rounded-xl text-text icon backdrop-blur-2xl w-full"
     >
       <Link to={`/watch?v=${vid._id}`} className="relative overflow-hidden">
         <img
+          {...thumbnailTintProps}
           src={stillThumbnailUrl(vid.thumbnail)}
           alt={`thumbnail for video`}
           className="w-full rounded-xl object-cover object-center aspect-video"

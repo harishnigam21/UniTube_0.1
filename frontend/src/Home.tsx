@@ -7,6 +7,7 @@ import { brand } from "@/brand";
 import { Clapperboard, Film } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { mediaUrl, stillThumbnailUrl } from "./config";
+import { thumbnailTintProps } from "@/utils/thumbnailTint";
 import useApi from "./hooks/Api";
 import { usePageContext } from "./navigation";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
@@ -114,10 +115,10 @@ export default function Home({ filterKey, initialFeed, category, type, query }: 
 
 function FeedCard({ video }: { video: VideoSummary }) {
   const channel = video.channel_id;
-  return <article className="feed-card">
+  return <article className="feed-card thumbnail-tint">
     <Link href={(video.type === "short" ? "/shorts?v=" : "/watch?v=") + encodeURIComponent(video._id)} className="feed-card-link">
       <div className="feed-thumbnail">
-        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" />}
+        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" {...thumbnailTintProps} />}
         {video.duration && <span className="duration">{video.duration}</span>}
       </div>
       <div className="feed-card-details">

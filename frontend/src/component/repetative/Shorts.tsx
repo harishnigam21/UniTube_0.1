@@ -1,5 +1,6 @@
 import type { VideoSummary } from "@/types";
 import { stillThumbnailUrl } from "@/config";
+import { thumbnailTintProps } from "@/utils/thumbnailTint";
 import { HiDotsVertical } from "react-icons/hi";
 import { millifyNum } from "../../utils/millify";
 import { Link } from "@/navigation";
@@ -39,10 +40,11 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
     />
   ) : (
     <article
-      className={`relative group flex flex-col rounded-xl overflow-hidden gap-2 p-2 icon ${nature == "scroll" ? "min-w-40 max-w-40 sm:min-w-50 sm:max-w-50 lg:min-w-60 lg:max-w-60" : "w-full"}  backdrop-blur-[1000px]`}
+      className={`thumbnail-tint relative group flex flex-col rounded-xl overflow-hidden gap-2 p-2 icon ${nature == "scroll" ? "min-w-40 max-w-40 sm:min-w-50 sm:max-w-50 lg:min-w-60 lg:max-w-60" : "w-full"}  backdrop-blur-[1000px]`}
     >
       <Link to={"/shorts?v=" + encodeURIComponent(srt._id)} className="relative overflow-hidden">
         <img
+          {...thumbnailTintProps}
           src={stillThumbnailUrl(srt.thumbnail)}
           alt={`thumbnail for short`}
           className="w-full h-full object-cover rounded-xl"

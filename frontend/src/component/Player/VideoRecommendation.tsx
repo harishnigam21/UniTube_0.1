@@ -2,6 +2,7 @@ import Link from "next/link";
 import PageSkeleton from "../other/PageSkeleton";
 import { useEffect, useState } from "react";
 import { stillThumbnailUrl } from "@/config";
+import { thumbnailTintProps } from "@/utils/thumbnailTint";
 import useApi from "@/hooks/Api";
 import { selectRecommendations } from "@/store/Selectors/videoSelectors";
 import { useAppSelector } from "@/store/hooks";
@@ -30,9 +31,9 @@ export default function VideoRecommendation({ id, tags }: { id: string; tags?: s
 
   return <aside className="watch-recommendations" aria-label="Recommended videos">
     <h2>Up next</h2>
-    {items.map((video) => <Link key={video._id} href={"/watch?v=" + encodeURIComponent(video._id)}>
+    {items.map((video) => <Link className="thumbnail-tint" key={video._id} href={"/watch?v=" + encodeURIComponent(video._id)}>
       <div className="feed-thumbnail">
-        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" />}
+        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" {...thumbnailTintProps} />}
         {video.duration && <span className="duration">{video.duration}</span>}
       </div>
       <div><strong>{video.title}</strong><p>{video.channel_id?.channelName}</p></div>
