@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Clapperboard } from "lucide-react";
-import { FeedCard } from "@/Home";
+import FeedCard from "@/component/common/FeedCard";
 import type { VideoFeed } from "@/types";
 
 export default function HomeShorts({ feed }: { feed: VideoFeed | null }) {

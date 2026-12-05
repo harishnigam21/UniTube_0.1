@@ -4,18 +4,14 @@ import Link from "next/link";
 import Loading from "@/component/other/Loading";
 import PageSkeleton from "@/component/other/PageSkeleton";
 import HomeFeedSkeleton, { homeFeaturedCount } from "@/component/other/HomeFeedSkeleton";
-import { brand } from "@/brand";
+import FeedCard from "@/component/common/FeedCard";
 import { Clapperboard, Clock, Film, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { mediaUrl, stillThumbnailUrl } from "./config";
-import { thumbnailTintProps } from "@/utils/thumbnailTint";
 import useApi from "./hooks/Api";
 import { usePageContext } from "./navigation";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { setCategories, setItems } from "./store/Slices/videoSlice";
 import type { VideoFeed, VideoSummary } from "./types";
-import { getDaysBetween } from "./utils/getDate";
-import { millifyNum } from "./utils/millify";
 
 interface HomeProps {
   filterKey: string;
@@ -127,20 +123,4 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
         </>}
     </section>
   );
-}
-
-export function FeedCard({ video }: { video: VideoSummary }) {
-  const channel = video.channel_id;
-  return <article className="feed-card thumbnail-tint">
-    <Link href={(video.type === "short" ? "/shorts?v=" : "/watch?v=") + encodeURIComponent(video._id)} className="feed-card-link">
-      <div className="feed-thumbnail">
-        {video.thumbnail && <img src={stillThumbnailUrl(video.thumbnail)} alt="" loading="lazy" {...thumbnailTintProps} />}
-        {video.duration && <span className="duration">{video.duration}</span>}
-      </div>
-      <div className="feed-card-details">
-        <span className="avatar">{channel?.channelPicture ? <img src={mediaUrl(channel.channelPicture)} alt="" loading="lazy" /> : channel?.channelName?.[0] ?? "U"}</span>
-        <div><h2>{video.title}</h2><p>{channel?.channelName ?? brand.name + " creator"}</p><p>{millifyNum(video.views ?? 0)} views <span aria-hidden="true">·</span> <span suppressHydrationWarning>{getDaysBetween(video.postedAt)}</span></p></div>
-      </div>
-    </Link>
-  </article>;
 }

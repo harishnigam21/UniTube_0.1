@@ -1,6 +1,7 @@
-import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Captions, Maximize, Minimize, Pause, Play, RectangleHorizontal, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
+import Loading from "../other/Loading";
 import { ShortStageSkeleton } from "./ShortsSkeleton";
 import usePlaybackView from "./usePlaybackView";
 
@@ -14,99 +15,320 @@ interface Props {
   onMuteChange?: (muted: boolean) => void;
   onError?: () => void;
   getFullscreenTarget?: () => HTMLElement | null;
+  theater?: boolean;
+  onToggleTheater?: () => void;
 }
+
+type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitExitFullscreen?: () => void };
+const playbackSpeeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 function formatTime(time: number) {
   const seconds = Math.floor(time);
-  const minutes = Math.floor(seconds / 60);
-  return minutes + ":" + String(seconds % 60).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const minutesText = hours ? hours + ":" + String(minutes).padStart(2, "0") : String(minutes);
+  return minutesText + ":" + String(seconds % 60).padStart(2, "0");
 }
 
-export default function VideoPlayer({ postId, url, poster, short, initiallyMuted = false, onMuteChange, onError, onViewRecorded, getFullscreenTarget }: Props) {
+function captionTracks(media: HTMLVideoElement) {
+  return Array.from(media.textTracks).filter((track) => track.kind === "captions" || track.kind === "subtitles");
+}
+
+export default function VideoPlayer({
+  postId, url, poster, short, initiallyMuted = false, onMuteChange, onError,
+  onViewRecorded, getFullscreenTarget, theater, onToggleTheater,
+}: Props) {
   const player = useRef<HTMLDivElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+  const video = useRef<FullscreenVideo>(null);
+  const lastVolume = useRef(1);
+  const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const activityTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [muted, setMuted] = useState(initiallyMuted);
+  const [volume, setVolume] = useState(1);
+  const [speed, setSpeed] = useState(1);
   const [duration, setDuration] = useState(0);
   const [time, setTime] = useState(0);
+  const [buffered, setBuffered] = useState<{ start: number; end: number }[]>([]);
   const [videoRatio, setVideoRatio] = useState(9 / 16);
   const [fullscreen, setFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+  const [hasCaptions, setHasCaptions] = useState(false);
+  const [captionsOn, setCaptionsOn] = useState(false);
   usePlaybackView(video, postId, onViewRecorded);
 
   useEffect(() => {
+    const media = video.current;
     const target = getFullscreenTarget?.() ?? player.current;
-    setCanFullscreen(Boolean(document.fullscreenEnabled && target?.requestFullscreen));
     const update = () => setFullscreen(document.fullscreenElement === target);
+    const startNative = () => setFullscreen(true);
+    const endNative = () => setFullscreen(false);
+    function updateCaptions() {
+      if (short || !media) return;
+      const tracks = captionTracks(media);
+      setHasCaptions(tracks.length > 0);
+      setCaptionsOn(tracks.some((track) => track.mode === "showing"));
+    }
+
+    setCanFullscreen(Boolean((document.fullscreenEnabled && target?.requestFullscreen) || (!short && media?.webkitEnterFullscreen)));
     update();
+    updateCaptions();
     document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, [getFullscreenTarget]);
+    media?.addEventListener("webkitbeginfullscreen", startNative);
+    media?.addEventListener("webkitendfullscreen", endNative);
+    const tracks = media?.textTracks;
+    tracks?.addEventListener("addtrack", updateCaptions);
+    tracks?.addEventListener("removetrack", updateCaptions);
+    tracks?.addEventListener("change", updateCaptions);
+    return () => {
+      document.removeEventListener("fullscreenchange", update);
+      media?.removeEventListener("webkitbeginfullscreen", startNative);
+      media?.removeEventListener("webkitendfullscreen", endNative);
+      tracks?.removeEventListener("addtrack", updateCaptions);
+      tracks?.removeEventListener("removetrack", updateCaptions);
+      tracks?.removeEventListener("change", updateCaptions);
+      clearTimeout(clickTimer.current);
+      clearTimeout(activityTimer.current);
+    };
+  }, [getFullscreenTarget, short]);
+
+  function showControls() {
+    if (short) return;
+    clearTimeout(activityTimer.current);
+    setControlsVisible(true);
+    activityTimer.current = setTimeout(() => setControlsVisible(false), 2600);
+  }
 
   async function togglePlayback() {
     const media = video.current;
     if (!media) return;
-    if (!media.paused) media.pause();
-    else {
-      try { await media.play(); }
-      catch { setPlaying(false); }
+    if (!media.paused) {
+      media.pause();
+      return;
     }
+    if (media.error) {
+      setFailed(false);
+      media.load();
+    }
+    try { await media.play(); }
+    catch { setPlaying(false); }
   }
 
   async function toggleFullscreen() {
+    if (!canFullscreen) return;
     try {
-      if (fullscreen) await document.exitFullscreen();
-      else await (getFullscreenTarget?.() ?? player.current)?.requestFullscreen?.();
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (fullscreen) video.current?.webkitExitFullscreen?.();
+      else {
+        const target = getFullscreenTarget?.() ?? player.current;
+        if (document.fullscreenEnabled && target?.requestFullscreen) await target.requestFullscreen();
+        else if (!short) video.current?.webkitEnterFullscreen?.();
+      }
     } catch {
       setFullscreen(false);
     }
   }
 
+  function changeVolume(value: number) {
+    const media = video.current;
+    if (!media) return;
+    const next = Math.min(1, Math.max(0, value));
+    media.volume = next;
+    media.muted = next === 0;
+  }
+
+  function toggleMute() {
+    const media = video.current;
+    if (!media) return;
+    if (!short && media.volume === 0) changeVolume(lastVolume.current);
+    else media.muted = !media.muted;
+  }
+
+  function updateVolume(media: HTMLVideoElement) {
+    if (media.volume > 0) lastVolume.current = media.volume;
+    setVolume(media.volume);
+    setMuted(media.muted);
+    onMuteChange?.(media.muted);
+  }
+
+  function seek(position: number) {
+    const media = video.current;
+    if (!media || !Number.isFinite(media.duration) || media.duration <= 0) return;
+    const target = Math.max(0, Math.min(position, media.duration));
+    media.currentTime = target;
+    setTime(target);
+  }
+
+  function updateBuffered(media: HTMLVideoElement) {
+    if (short) return;
+    setBuffered(Array.from({ length: media.buffered.length }, (_, index) => ({
+      start: media.buffered.start(index), end: media.buffered.end(index),
+    })));
+  }
+
+  function changeSpeed(rate: number) {
+    if (video.current) video.current.playbackRate = rate;
+  }
+
+  function toggleCaptions() {
+    if (!video.current || !hasCaptions) return;
+    const tracks = captionTracks(video.current);
+    const showing = tracks.some((track) => track.mode === "showing");
+    tracks.forEach((track, index) => { track.mode = index === 0 && !showing ? "showing" : "disabled"; });
+    setCaptionsOn(!showing);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const media = video.current;
+    if (short || !media || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, select, textarea, [contenteditable]")) return;
+
+    const key = event.key.toLowerCase();
+    if (key === " " && target.closest("button, a")) return;
+
+    switch (key) {
+      case " ":
+      case "k":
+        if (!event.repeat) void togglePlayback();
+        break;
+      case "arrowup":
+      case "arrowdown":
+        changeVolume((media.muted ? 0 : media.volume) + (key === "arrowup" ? .05 : -.05));
+        break;
+      case "arrowleft":
+      case "arrowright":
+      case "j":
+      case "l":
+        seek(media.currentTime + ({ arrowleft: -5, arrowright: 5, j: -10, l: 10 }[key]));
+        break;
+      case "home":
+      case "end":
+        seek(key === "home" ? 0 : media.duration);
+        break;
+      case "m":
+        if (!event.repeat) toggleMute();
+        break;
+      case "f":
+        if (!event.repeat) void toggleFullscreen();
+        break;
+      case "t":
+        if (!event.repeat) onToggleTheater?.();
+        break;
+      case "c":
+        if (!event.repeat) toggleCaptions();
+        break;
+      case "<":
+      case ">":
+        changeSpeed(playbackSpeeds[Math.max(0, Math.min(playbackSpeeds.length - 1, playbackSpeeds.indexOf(speed) + (key === ">" ? 1 : -1)))]);
+        break;
+      default:
+        if (!/^[0-9]$/.test(key)) return;
+        seek(media.duration * Number(key) / 10);
+    }
+    event.preventDefault();
+    showControls();
+  }
+
+  function handleVideoClick(event: MouseEvent<HTMLVideoElement>) {
+    if (short) { void togglePlayback(); return; }
+    player.current?.focus({ preventScroll: true });
+    showControls();
+    if (canFullscreen && event.detail > 0 && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      clearTimeout(clickTimer.current);
+      if (event.detail === 1) clickTimer.current = setTimeout(togglePlayback, 230);
+    } else void togglePlayback();
+  }
+
+  const playText = playing ? "Pause" : video.current?.ended ? "Replay" : "Play";
+  const fullscreenText = fullscreen ? "Exit fullscreen" : "Fullscreen";
+  const volumeText = muted || volume === 0 ? "Unmute" : "Mute";
+
   return (
     <div ref={player} className={short ? "media-player media-player-short" : "media-player watch-player aspect-video"}
-      style={short ? { "--short-video-ratio": videoRatio } as CSSProperties : undefined}>
+      style={short ? { "--short-video-ratio": videoRatio } as CSSProperties : undefined}
+      tabIndex={short ? undefined : 0} role={short ? undefined : "group"} aria-label={short ? undefined : "Video player"}
+      data-controls={controlsVisible || !playing || buffering} onKeyDown={handleKeyDown}
+      onPointerMove={short ? undefined : showControls} onPointerDown={short ? undefined : showControls}>
       <video ref={video} src={mediaUrl(url)} poster={poster ? stillThumbnailUrl(poster) : undefined}
         muted={muted} loop={short} autoPlay={short} playsInline preload={short ? "auto" : "metadata"}
         disablePictureInPicture disableRemotePlayback onContextMenu={(event) => event.preventDefault()}
-        onClick={togglePlayback} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-        onCanPlay={() => setReady(true)}
+        onClick={handleVideoClick}
+        onDoubleClick={short ? undefined : () => { clearTimeout(clickTimer.current); void toggleFullscreen(); }}
+        onPlay={() => { setPlaying(true); showControls(); }}
+        onPlaying={() => { setPlaying(true); setBuffering(false); }}
+        onPause={() => { setPlaying(false); setBuffering(false); }}
+        onEnded={() => { setPlaying(false); setBuffering(false); }}
+        onWaiting={(event) => setBuffering(!event.currentTarget.paused)}
+        onCanPlay={() => { setReady(true); setBuffering(false); }}
+        onSeeked={() => setBuffering(false)}
         onLoadedMetadata={(event) => {
           const { videoWidth, videoHeight } = event.currentTarget;
           if (short && videoWidth && videoHeight) setVideoRatio(videoWidth / videoHeight);
         }}
         onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
         onDurationChange={(event) => {
-          const value = event.currentTarget.duration;
-          setDuration(Number.isFinite(value) ? value : 0);
+          const media = event.currentTarget;
+          setDuration(Number.isFinite(media.duration) ? media.duration : 0);
+          updateBuffered(media);
         }}
-        onError={onError}
+        onProgress={(event) => updateBuffered(event.currentTarget)}
+        onRateChange={(event) => setSpeed(event.currentTarget.playbackRate)}
+        onVolumeChange={(event) => updateVolume(event.currentTarget)}
+        onError={() => { setPlaying(false); setBuffering(false); setFailed(true); onError?.(); }}
       />
       {short && !ready && <><ShortStageSkeleton /><span role="status" className="sr-only">Loading video</span></>}
+      {!short && (buffering
+        ? <div className="watch-player-status" role="status" aria-label="Buffering video"><Loading /></div>
+        : failed ? <div className="watch-player-status" role="alert">Video couldn’t play. Press Play to try again.</div>
+        : !playing && <div className="watch-player-center" aria-hidden="true">
+          {playText === "Replay" ? <RotateCcw size={26} /> : <Play size={26} fill="currentColor" />}
+        </div>)}
+      {!short && <div className="media-timeline">
+        <div className="media-track" aria-hidden="true">
+          {!!duration && buffered.map(({ start, end }) => <span className="media-buffered" key={start}
+            style={{ left: (start / duration) * 100 + "%", width: ((end - start) / duration) * 100 + "%" }} />)}
+          <span className="media-played" style={{ width: duration ? Math.min(time / duration, 1) * 100 + "%" : "0%" }} />
+        </div>
+        <input type="range" aria-label="Playback position" aria-valuetext={formatTime(time) + " of " + formatTime(duration)}
+          min={0} max={duration || 1} step="any" value={Math.min(time, duration)} disabled={!duration}
+          onChange={(event) => seek(event.currentTarget.valueAsNumber)} />
+      </div>}
       <div className="media-controls">
-        <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlayback}>
-          {playing ? <Pause size={19} /> : <Play size={19} />}
+        <button type="button" aria-label={playText} title={short ? playText : playText + " (K)"} onClick={togglePlayback}>
+          {playing ? <Pause size={20} /> : playText === "Replay" ? <RotateCcw size={20} /> : <Play size={20} />}
         </button>
-        <button type="button" aria-label={muted ? "Unmute" : "Mute"} onClick={() => {
-          setMuted(!muted);
-          onMuteChange?.(!muted);
-        }}>
-          {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
-        </button>
-        {!short && <span className="media-time">{formatTime(time)} / {formatTime(duration)}</span>}
-        {canFullscreen && <button type="button" className="media-fullscreen" aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"} onClick={toggleFullscreen}>
-          {fullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
+        <div className="media-volume">
+          <button type="button" aria-label={volumeText} title={short ? volumeText : volumeText + " (M)"} onClick={toggleMute}>
+            {volumeText === "Unmute" ? <VolumeX size={20} /> : <Volume2 size={20} />}
+          </button>
+          {!short && <input className="media-volume-slider" type="range" min={0} max={1} step={.05}
+            aria-label="Volume" aria-valuetext={Math.round((muted ? 0 : volume) * 100) + "%"}
+            value={muted ? 0 : volume} onChange={(event) => changeVolume(event.currentTarget.valueAsNumber)} />}
+        </div>
+        {!short && <>
+          <span className="media-time">{formatTime(time)} / {formatTime(duration)}</span>
+          <div className="media-options">
+            {hasCaptions && <button type="button" aria-label="Captions" aria-pressed={captionsOn} title="Captions (C)" onClick={toggleCaptions}><Captions size={20} /></button>}
+            <select className="media-speed" aria-label="Playback speed" title="Playback speed" value={speed} onChange={(event) => changeSpeed(Number(event.currentTarget.value))}>
+              {playbackSpeeds.map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
+            </select>
+            {onToggleTheater && <button type="button" className="media-theater" aria-label="Theater mode" aria-pressed={theater}
+              title="Theater mode (T)" onClick={onToggleTheater}><RectangleHorizontal size={20} /></button>}
+          </div>
+        </>}
+        {canFullscreen && <button type="button" className="media-fullscreen" aria-label={fullscreenText}
+          title={short ? fullscreenText : fullscreenText + " (F)"} onClick={toggleFullscreen}>
+          {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
         </button>}
       </div>
-      {short ? <div className="shorts-playback-line" aria-hidden="true">
+      {short && <div className="shorts-playback-line" aria-hidden="true">
         <span style={{ transform: "scaleX(" + (duration ? Math.min(time / duration, 1) : 0) + ")" }} />
-      </div> : <input className="media-progress" type="range" aria-label="Playback position" min={0} max={duration || 1}
-        step="any" value={Math.min(time, duration)} disabled={!duration} onChange={(event) => {
-          const value = event.currentTarget.valueAsNumber;
-          if (video.current) video.current.currentTime = value;
-          setTime(value);
-        }}
-      />}
+      </div>}
     </div>
   );
 }

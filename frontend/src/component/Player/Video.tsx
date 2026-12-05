@@ -18,6 +18,7 @@ export default function Video() {
   const VideoInfo = useSelector((store) => store.videos.selectedItem);
   const searchParams = useSearchParams();
   const [viewUpdate, setViewUpdate] = useState<{ id: string; views: number } | null>(null);
+  const [theater, setTheater] = useState(false);
   const videoId = searchParams.get("v"); //getting video id from url
 
   //send request to get detailed information about video, on successful response this video info will be stored redux store.
@@ -53,9 +54,10 @@ export default function Video() {
     <PageSkeleton layout="watch" label="Loading video" />
   ) : (
     <section className="watch-page">
-      <article className="watch-layout" key={VideoInfo._id}>
+      <article className="watch-layout" data-theater={theater} key={VideoInfo._id}>
         <article className="watch-main">
           <VideoPlayer postId={VideoInfo._id} url={VideoInfo.videoURL} poster={VideoInfo.thumbnail}
+            theater={theater} onToggleTheater={() => setTheater((current) => !current)}
             onViewRecorded={(views) => setViewUpdate({ id: VideoInfo._id, views })} />
           <h1 className="watch-title">{VideoInfo.title}</h1>
           {/* like, dislike, subscribe and others.... */}
@@ -89,6 +91,7 @@ export default function Video() {
         </article>
         <VideoRecommendation
           tags={VideoInfo.tags}
+          theater={theater}
           id={VideoInfo._id}
         />
       </article>
