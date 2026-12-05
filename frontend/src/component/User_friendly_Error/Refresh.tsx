@@ -1,3 +1,4 @@
+import Loading from "@/component/other/Loading";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -33,7 +34,7 @@ export default function Refresh() {
   }
 
   return <Recovery variant="locked" title="Reconnect to your account" description="Your session expired. Reconnect to pick up where you left off.">
-    <button type="button" className="action-button" onClick={refresh} disabled={loading}>{loading ? "Reconnecting…" : "Reconnect"}</button>
+    <button type="button" className="action-button" onClick={refresh} disabled={loading}>{loading && <Loading small />}{loading ? "Reconnecting…" : "Reconnect"}</button>
     <Link href={"/login?next=" + encodeURIComponent(destination)} className="recovery-secondary">Sign in</Link>
     {error && <p className="account-error" role="alert">{error}</p>}
   </Recovery>;

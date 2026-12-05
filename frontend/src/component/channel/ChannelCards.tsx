@@ -1,71 +1,49 @@
+import Loading from "@/component/other/Loading";
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Trash2 } from "lucide-react";
 import { mediaUrl } from "@/config";
 import type { ChannelSummary } from "@/types";
-import { Link } from "@/navigation";
-import imageFallbackAsset from "../../assets/images/dummy_upload.jpg";
-const imageFallback = imageFallbackAsset.src;
-import { MdDelete } from "react-icons/md";
-import { useAppDispatch as useDispatch } from "@/store/hooks";
-import { deleteChannelID } from "../../store/Slices/userSlice";
-import { deleteChannel } from "../../store/Slices/channelSlice";
-import useApi from "../../hooks/Api";
-import Loading from "../other/Loading";
+import { useAppDispatch } from "@/store/hooks";
+import { deleteChannelID } from "@/store/Slices/userSlice";
+import { deleteChannel } from "@/store/Slices/channelSlice";
+import useApi from "@/hooks/Api";
+
 export default function ChannelCards({ channel, handleNewMessage }: { channel: ChannelSummary; handleNewMessage: (message: string) => void }) {
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const { loading, sendRequest } = useApi();
-  //send request to handle delete of channels, on successful response redux channel slice items array will be updated
-  const handleDelete = async () => {
-    await sendRequest(`delete_channel/${channel._id}`, "DELETE").then(
-      (result) => {
-        const data = result?.data;
-        if (result && result.success) {
-          dispatch(deleteChannelID({ id: data.data }));
-          dispatch(deleteChannel({ id: data.data }));
-          handleNewMessage(data?.message);
-        }
-      },
-    );
-  };
-  //Card that will be show the basic channel info like banner images ,total posts,subscribers
-  return loading ? (
-    <div className="w-ful h-full flex items-center justify-center">
-      <Loading />
-    </div>
-  ) : (
-    <article className="relative grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-1 md:grid-cols-2 gap-2 rounded-xl w-full border border-border overflow-hidden bg-center bg-cover ">
-      <Link to={`/channel/${channel.channelHandler}`}>
-        <img
-          src={channel.channelBanner || channel.channelPicture ? mediaUrl(channel.channelBanner || channel.channelPicture) : imageFallback}
-          alt="channel picture"
-          className="w-full h-full aspect-video object-cover object-center"
-          onError={(e) => {
-            e.currentTarget.src = imageFallback;
-            e.currentTarget.onerror = null;
-          }}
-        />
-      </Link>
-      <div className="relative flex flex-col gap-2 w-full bg-bgprimary text-text p-2">
-        <div className="flex flex-nowrap justify-between gap-2">
-          <div className="flex flex-col">
-            <p>{channel.channelName}</p>
-            <small className="break-all">{channel.channelHandler}</small>
+  const [confirming, setConfirming] = useState(false);
+  const [brokenImage, setBrokenImage] = useState(false);
+
+  async function remove() {
+    const result = await sendRequest<{ data: string; message: string }>("delete_channel/" + channel._id, "DELETE", null, {}, false);
+    if (result.success) {
+      dispatch(deleteChannelID({ id: result.data.data }));
+      dispatch(deleteChannel({ id: result.data.data }));
+      handleNewMessage(result.data.message);
+    } else {
+      handleNewMessage(result.error);
+    }
+  }
+
+  return (
+    <article className="channel-card">
+      <div className="channel-card-cover">{channel.channelBanner && <img src={mediaUrl(channel.channelBanner)} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} />}</div>
+      <div className="channel-card-body">
+        <span className="avatar channel-card-avatar">{channel.channelPicture && !brokenImage ? <img src={mediaUrl(channel.channelPicture)} alt="" loading="lazy" onError={() => setBrokenImage(true)} /> : channel.channelName[0]?.toUpperCase()}</span>
+        <h2>{channel.channelName}</h2>
+        <p>{channel.channelHandler}</p>
+        <div className="channel-card-counts"><span>{channel.subscribers ?? 0} subscribers</span><span>{channel.posts ?? 0} posts</span></div>
+        {confirming ? <div className="channel-card-confirm">
+          <p>Delete this channel and its posts?</p>
+          <div className="channel-card-actions">
+            <button className="solid-secondary" type="button" disabled={loading} onClick={() => setConfirming(false)}>Cancel</button>
+            <button className="solid-primary" type="button" disabled={loading} onClick={remove}>{loading && <Loading small />}{loading ? "Deleting…" : "Delete channel"}</button>
           </div>
-          <div className="absolute top-1.5 right-1 flex items-start icon">
-            <MdDelete
-              title="delete"
-              className="text-2xl text-red-500 "
-              onClick={handleDelete}
-            />
-          </div>
-        </div>
-        <p>Subscribers : {channel.subscribers}</p>
-        <p>Posts : {channel.posts}</p>
-      </div>
-      <div
-        className={`absolute bg-black/60 w-full h-full ${
-          loading ? "flex" : "hidden"
-        } items-center justify-center`}
-      >
-        <Loading />
+        </div> : <div className="channel-card-actions">
+          <Link className="solid-secondary" href={"/channel/" + encodeURIComponent(channel.channelHandler)}>View channel <ArrowUpRight size={16} /></Link>
+          <button className="icon-button" type="button" aria-label={"Delete " + channel.channelName} onClick={() => setConfirming(true)}><Trash2 size={18} /></button>
+        </div>}
       </div>
     </article>
   );

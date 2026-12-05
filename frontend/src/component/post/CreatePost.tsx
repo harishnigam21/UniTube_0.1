@@ -2,16 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { backendHost } from "@/config";
 import type { ChannelSummary } from "@/types";
-import { IoCloudUpload, IoEnterSharp } from "react-icons/io5";
-import { MdDelete } from "react-icons/md";
-
-import { ImCross } from "react-icons/im";
-
-import dummyUploadAsset from "../../assets/images/dummy_upload.jpg";
-const dummyUpload = dummyUploadAsset.src;
+import { Film, Image as ImageIcon, X } from "lucide-react";
 import { useNavigate, usePageContext } from "@/navigation";
 import useApi from "../../hooks/Api";
 import Loading from "../other/Loading";
+import StillImagePreview from "../other/StillImagePreview";
+import PageSkeleton from "../other/PageSkeleton";
 import { useAppSelector as useSelector } from "@/store/hooks";
 export default function CreatePost() {
   const { setSidebarToggle, handleNewMessage } = usePageContext();
@@ -47,11 +43,11 @@ export default function CreatePost() {
   //Form fields
   const [postInfo, setPostInfo] = useState({
 
-    channel_id: null,
+    channel_id: "",
     title: "",
     type: "",
     category: "",
-    tags: [],
+    tags: [] as string[],
     thumbnail: "" as string | File,
     videoURL: "" as string | File,
     description: "",
@@ -71,14 +67,8 @@ export default function CreatePost() {
 
   //to preview thumbnail and videoURL
   const [preview, setPreview] = useState({
-    thumbnail: dummyUpload,
-    video: dummyUpload,
+    video: "",
   });
-  useEffect(() => {
-    const url = preview.thumbnail;
-    return () => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); };
-  }, [preview.thumbnail]);
-
   useEffect(() => {
     const url = preview.video.split("#")[0];
     return () => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); };
@@ -118,11 +108,6 @@ export default function CreatePost() {
     // tags
     if (!postInfo.tags || postInfo.tags.length == 0) {
       showInfoFunc("red", "Atleast one tag required");
-      return false;
-    }
-    //details
-    if (!postInfo.details || Object.keys(postInfo.details).length === 0) {
-      showInfoFunc("red", "Atleast one detail required");
       return false;
     }
     return true;
@@ -217,431 +202,100 @@ export default function CreatePost() {
       navigate(destination, { replace: true });
     }
   }
-  // Form with field required to create a new post, input used like text,file,radio. and onchange their respective changes to target value
-  if (!signedIn) return <div className="feed-empty"><h1>Sign in to upload</h1><Link href="/login" className="action-button">Sign in</Link></div>;
-  if (channelError) return <p className="feed-empty" role="alert">Unable to load your channels.</p>;
-  if (!channel) return <p className="feed-empty" role="status">Loading your channels…</p>;
-  return channel.length > 0 ? (
-    <section className="text-text flex flex-col gap-4 p-8 md:p-4">
-      <h1
-        className="
-  [font-variant:small-caps] justify-self-center self-center 
-  text-2xl md:text-4xl font-medium tracking-wide
-  bg-linear-to-b from-text from-0% via-text via-50% to-primary to-50%
-  bg-clip-text text-transparent
-  drop-shadow-sm
-"
-      >
-        Create Post
-      </h1>
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-8 w-full md:w-3/4 xl:w-1/2 self-center"
-      >
-        {/* 1st row Title*/}
-        <article className="whitespace-nowrap flex flex-col items-center w-full">
-          <label
-            htmlFor="title"
-            id="titleLabel"
-            className="bg-bgprimary ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-          >
-            Title
-          </label>
-          <input
-            type="text"
-            name="title"
-            id="title"
-            value={postInfo.title}
-            className="border border-border rounded-md p-2 -mt-3 w-full"
-            placeholder=""
-            aria-required
-            onChange={(e) =>
-              setPostInfo((prev) => ({ ...prev, title: e.currentTarget.value }))
-            }
-          />
-        </article>
-        {/* 2nd row type and category*/}
-        <article className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* type and category+channel_id */}
-          <article className="relative whitespace-nowrap flex flex-col justify-center w-full">
-            <p
-              id="postTypeLabel"
-              className="bg-bgprimary ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-            >
-              Type
-            </p>
-            <div className="flex flex-wrap gap-3 border-border border -mt-3 rounded-md px-2 pt-5 pb-2">
-              {typeAllowed.map((cat) => (
-                <label
-                  key={cat.toLowerCase()}
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <input
-                    type="radio"
-                    name="postType"
-                    value={cat.toLowerCase()}
-                    required
-                    onChange={(e) =>
-                      setPostInfo((prev) => ({
-                        ...prev,
-                        type: e.currentTarget.value,
-                      }))
-                    }
-                    className="w-4 h-4 accent-red-600"
-                  />
-                  <span className="capitalize">{cat}</span>
-                </label>
-              ))}
-            </div>
-          </article>
-          <article className="flex flex-col gap-2">
-            <article className="whitespace-nowrap flex flex-col items-center w-full">
-              <label
-                htmlFor="category"
-                id="categoryLabel"
-                className="bg-bgprimary ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-              >
-                Category
-              </label>
-              <input
-                type="text"
-                name="category"
-                id="category"
-                value={postInfo.category}
-                className="border border-border rounded-md p-2 -mt-3 w-full"
-                placeholder=""
-                aria-required
-                onChange={(e) =>
-                  setPostInfo((prev) => ({
-                    ...prev,
-                    category: e.currentTarget.value,
-                  }))
-                }
-              />
-            </article>
-            <article className="whitespace-nowrap flex flex-col items-center w-full">
-              <label
-                htmlFor="channelID"
-                id="channelIDLabel"
-                className="bg-bgprimary ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-              >
-                Handler
-              </label>
-              <select
-                className="border border-border rounded-md w-full py-4 -mt-3 bg-bgprimary text-text"
-                name="channelID"
-                id="channelID"
-                value={postInfo.channel_id ?? ""}
-                required
-                onChange={(e) => {
-                  const channelId = e.currentTarget.value;
-                  setPostInfo((prev) => ({
-                    ...prev,
-                    channel_id: channelId,
-                  }));
+  function addTag() {
+    const value = tag.trim();
+    if (!value || postInfo.tags.includes(value) || postInfo.tags.length >= 30) return;
+    setPostInfo((previous) => ({ ...previous, tags: [...previous.tags, value] }));
+    setTag("");
+  }
 
-                }}
-              >
+  function addDetail() {
+    const key = detail.key.trim();
+    const value = detail.value.trim();
+    if (!key || !value || Object.keys(postInfo.details).length >= 40) return;
+    if (key.startsWith("$") || key.includes(".") || ["__proto__", "constructor", "prototype"].includes(key)) {
+      showInfoFunc("red", "Use a plain label for the detail.");
+      return;
+    }
+    setPostInfo((previous) => ({ ...previous, details: { ...previous.details, [key]: value } }));
+    setDetail({ key: "", value: "" });
+  }
+
+  if (!signedIn) return <section className="feed-empty"><h1>Sign in to upload</h1><Link href="/login" className="action-button">Sign in</Link></section>;
+  if (channelError) return <p className="feed-empty" role="alert">Unable to load your channels.</p>;
+  if (!channel) return <PageSkeleton layout="upload" label="Loading upload form" />;
+  if (!channel.length) return <section className="feed-empty"><h1>Create a channel to upload videos</h1><Link className="action-button" href="/channel/create">Create channel</Link></section>;
+
+  return (
+    <section className="workspace upload-workspace">
+      <header className="page-heading">
+        <h1>Create a post</h1>
+        <p>Upload a video and add the details people will see in the feed.</p>
+      </header>
+      <form className="upload-layout" onSubmit={handleSubmit}>
+        <section className="workspace-panel upload-details" aria-labelledby="upload-details">
+          <h2 id="upload-details">Post details</h2>
+          <label className="form-field">Title<input value={postInfo.title} required minLength={4} maxLength={200} onChange={(event) => setPostInfo({ ...postInfo, title: event.target.value })} /></label>
+          <div className="form-grid">
+            <label className="form-field">Channel
+              <select required value={postInfo.channel_id ?? ""} onChange={(event) => setPostInfo({ ...postInfo, channel_id: event.target.value })}>
                 <option value="">Select a channel</option>
-                {channel.map((item, index) => (
-                  <option
-                    key={`channelHandler/option/${index}`}
-                    value={item._id}
-                    className=""
-                  >
-                    {item.channelHandler}
-                  </option>
-                ))}
+                {channel.map((item) => <option key={item._id} value={item._id}>{item.channelName} · {item.channelHandler}</option>)}
               </select>
-            </article>
-          </article>
-        </article>
-        {/* 3rd Row thumbnail & video*/}
-        <article className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Thumbnail */}
-          <article className="relative flex gap-2 items-center justify-center">
-            <div
-              className="border border-border w-full h-full min-h-50 rounded-md overflow-hidden bg-cover bg-center"
-              style={{ backgroundImage: `url(${preview.thumbnail})` }}
-            ></div>
-            <div className="absolute bg-bgprimary border border-border min-w-fit p-2 rounded-xl overflow-hidden">
-              <label
-                htmlFor="postThumbnail"
-                id="postThumbnailLabel"
-                className="bg-bgprimary ml-4 z-2 w-min self-start after:content-['*'] after:text-red-600 after:ml-1 flex items-center icon"
-              >
-                Thumbnail
-                <div className="flex items-center px-2">
-                  <IoCloudUpload className="text-4xl mt-1" />
-                </div>
-              </label>
-              <input
-                className="hidden"
-                type="file"
-                name="postThumbnail"
-                id="postThumbnail"
-                accept="image/png, image/jpeg, image/webp,image/jpg,image/avif"
-                onChange={(e) => {
-                  setPostInfo((prev) => ({
-                    ...prev,
-                    thumbnail: e.target.files[0],
-                  }));
-                  setPreview((prev) => ({
-                    ...prev,
-                    thumbnail: URL.createObjectURL(e.target.files[0]),
-                  }));
-                }}
-              />
-            </div>
-          </article>
-          {/* Video */}
-          <article className="relative flex gap-2 items-center justify-center">
-            <video
-              src={preview.video}
-              className="border border-txlight aspect-video w-full h-full min-h-50 rounded-md overflow-hidden bg-cover bg-center"
-            />
-            <div className="absolute bg-bgprimary border border-border min-w-fit p-2 rounded-xl overflow-hidden">
-              <label
-                htmlFor="postVideo"
-                id="postVideoLabel"
-                className="bg-bgprimary ml-4 z-2 w-min self-start after:content-['*'] after:text-red-600 after:ml-1 flex items-center icon"
-              >
-                Video
-                <div className="flex items-center px-2">
-                  <IoCloudUpload className="text-4xl mt-1" />
-                </div>
-              </label>
-              <input
-                className="hidden rounded-md border-border"
-                type="file"
-                name="postVideo"
-                id="postVideo"
-                accept="video/mp4, video/wav, video/webm,video/mov"
-                onChange={(e) => {
-                  setPostInfo((prev) => ({
-                    ...prev,
-                    videoURL: e.target.files[0],
-                  }));
-                  setPreview((prev) => ({
-                    ...prev,
-                    video: `${URL.createObjectURL(e.target.files[0])}#1.5`,
-                  }));
-                }}
-              />
-            </div>
-          </article>
-        </article>
-        {/* 4th row tags and details */}
-        <article className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Tags */}
-          <article className="whitespace-nowrap flex flex-col items-center w-full">
-            <label
-              htmlFor="tags"
-              id="tagsLabel"
-              className="bg-bgprimary ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-            >
-              Tag
             </label>
-            <div className="relative flex items-center w-full">
-              <input
-                type="text"
-                name="tags"
-                id="tags"
-                value={tag}
-                className="border border-border rounded-md p-2 -mt-3 w-full"
-                placeholder="..."
-                aria-required
-                onChange={(e) => setTag(e.currentTarget.value)}
-              />
-              <div
-                className="absolute right-2 icon self-center mb-2.5"
-                onClick={() => {
-                  if (tag.length > 2 && !postInfo.tags.includes(tag)) {
-                    setPostInfo((prev) => ({
-                      ...prev,
-                      tags: [...prev.tags, tag],
-                    }));
-                    setTag("");
-                  } else {
-                    showInfoFunc(
-                      "red",
-                      "Duplicate or Invalid tag, require minimum 3 character",
-                    );
-                  }
-                }}
-              >
-                <IoEnterSharp className="text-3xl text-blue-500" />
-              </div>
+            <label className="form-field">Post type
+              <select required value={postInfo.type} onChange={(event) => setPostInfo({ ...postInfo, type: event.target.value })}>
+                <option value="">Select a type</option>
+                {typeAllowed.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="form-field">Category<input required minLength={3} maxLength={80} value={postInfo.category} onChange={(event) => setPostInfo({ ...postInfo, category: event.target.value })} /></label>
+          <label className="form-field">Description <small>Optional</small><textarea rows={4} maxLength={500} value={postInfo.description} onChange={(event) => setPostInfo({ ...postInfo, description: event.target.value })} /></label>
+          <div className="form-field">
+            <label htmlFor="upload-tag">Tags</label>
+            <div className="form-inline"><input id="upload-tag" maxLength={80} value={tag} onChange={(event) => setTag(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addTag(); } }} /><button className="solid-secondary" type="button" onClick={addTag}>Add tag</button></div>
+            {postInfo.tags.length > 0 && <ul className="form-chips">{postInfo.tags.map((value) => <li key={value}>{value}<button type="button" aria-label={"Remove tag " + value} onClick={() => setPostInfo((previous) => ({ ...previous, tags: previous.tags.filter((item) => item !== value) }))}><X size={14} /></button></li>)}</ul>}
+          </div>
+          <details className="upload-extra">
+            <summary>Additional details <small>Optional</small></summary>
+            <div className="form-grid">
+              <label className="form-field">Label<input value={detail.key} maxLength={80} onChange={(event) => setDetail({ ...detail, key: event.target.value })} /></label>
+              <label className="form-field">Value<input value={detail.value} maxLength={500} onChange={(event) => setDetail({ ...detail, value: event.target.value })} /></label>
             </div>
-            <div className="flex gap-2 flex-wrap pt-2 w-full">
-              {postInfo.tags &&
-                postInfo.tags.length > 0 &&
-                postInfo.tags.map((tg, index) => (
-                  <span
-                    key={`post/create/listed/tags/${index}`}
-                    className="flex gap-2 items-center justify-center border rounded-md border-border py-1 px-2 grow"
-                  >
-                    <span>{tg}</span>
-                    <div
-                      className="flex items-center icon"
-                      onClick={() =>
-                        setPostInfo((prev) => ({
-                          ...prev,
-                          tags: prev.tags.filter(
-                            (item) => item.toLowerCase() != tg.toLowerCase(),
-                          ),
-                        }))
-                      }
-                    >
-                      <ImCross className="text-sm text-red-500 mt-1" />
-                    </div>
-                  </span>
-                ))}
-            </div>
-          </article>
-          {/* Details */}
-          <article className="whitespace-nowrap flex flex-col items-center w-full">
-            <p
-              id="detailLabel"
-              className="bg-bgprimary ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-            >
-              Details
-            </p>
-            <div className="w-full rounded-md pt-3 border border-border -mt-3 flex flex-nowrap">
-              <input
-                type="text"
-                name="detailkey"
-                id="detailkey"
-                value={detail.key}
-                className="border border-border rounded-md p-2 w-full h-fit -mt-3"
-                placeholder="key"
-                aria-required
-                onChange={(e) =>
-                  setDetail((prev) => ({ ...prev, key: e.currentTarget.value }))
-                }
-              />
-              <strong className="align-middle -translate-y-1 scale-y-200">
-                :
-              </strong>
-              <input
-                type="text"
-                name="detailvalue"
-                id="detailvalue"
-                value={detail.value}
-                className="border border-border rounded-md p-2 w-full h-fit -mt-3"
-                placeholder="value"
-                aria-required
-                onChange={(e) =>
-                  setDetail((prev) => ({ ...prev, value: e.currentTarget.value }))
-                }
-              />
-            </div>
-            <button
-              className="justify-self-start self-start border border-border rounded-md py-0.5 px-2 mt-2 bg-[#2b7fff] text-black font-medium icon"
-              onClick={(e) => {
-                e.preventDefault();
-                const key = detail.key;
-                const value = detail.value;
-                const isDuplicate = postInfo.details[key];
-                if (key.length > 1 && value.length > 1 && !isDuplicate) {
-                  setPostInfo((prev) => ({
-                    ...prev,
-                    details: { ...prev.details, [key]: value },
-                  }));
-                  setDetail({ key: "", value: "" });
-                } else {
-                  showInfoFunc(
-                    "red",
-                    "No Duplicates and Both requires as (key,value) pair",
-                  );
-                }
-              }}
-            >
-              Add
-            </button>
-            {Object.entries(postInfo.details as Record<string, string>).map(
-              ([keyName, valueName], index) => (
-                <div
-                  key={`post/create/listed/details/${keyName}`}
-                  className="self-start mt-2 flex flex-wrap gap-3 items-center"
-                >
-                  <span>{index + 1} :</span>
-                  <span>{keyName} </span>
-                  <span>- </span>
-                  <span>{valueName} </span>
-                  <div className="flex items-center icon">
-                    <MdDelete
-                      className="text-red-500 mt-1"
-                      onClick={() => {
-                        setPostInfo((prev) => {
-                          const newDetails = { ...prev.details };
-                          delete newDetails[keyName];
-                          return {
-                            ...prev,
-                            details: newDetails,
-                          };
-                        });
-                      }}
-                    />
-                  </div>
-                </div>
-              ),
-            )}
-          </article>
-        </article>
-        {/* 5th row Description */}
-        <article className="whitespace-nowrap flex flex-col items-center w-full">
-          <label
-            htmlFor="pdescription"
-            id="pdescriptionLabel"
-            className="bg-bgprimary ml-4 z-2 w-fit self-start after:ml-1"
-          >
-            Post Description
+            <button className="solid-secondary" type="button" onClick={addDetail}>Add detail</button>
+            {Object.keys(postInfo.details).length > 0 && <ul className="form-chips">{Object.entries(postInfo.details).map(([key, value]) => <li key={key}>{key} · {value}<button type="button" aria-label={"Remove detail " + key} onClick={() => setPostInfo((previous) => { const details = { ...previous.details }; delete details[key]; return { ...previous, details }; })}><X size={14} /></button></li>)}</ul>}
+          </details>
+        </section>
+
+        <section className="workspace-panel upload-media" aria-labelledby="upload-media">
+          <h2 id="upload-media">Media</h2>
+          <label className="form-field">Video file
+            <span className="upload-preview">{preview.video ? <video src={preview.video} muted preload="metadata" playsInline /> : <Film size={28} aria-hidden="true" />}</span>
+            <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov,audio/wav,.wav" required onChange={(event) => {
+              const file = event.target.files?.[0];
+              setPostInfo((previous) => ({ ...previous, videoURL: file ?? "" }));
+              setPreview((previous) => ({ ...previous, video: file ? URL.createObjectURL(file) + "#t=0.1" : "" }));
+            }} />
           </label>
-          <textarea
-            name="pdescription"
-            id="pdescription"
-            value={postInfo.description}
-            className="border border-border rounded-md p-2 -mt-3 w-full"
-            placeholder="...."
-            onChange={(e) =>
-              setPostInfo((prev) => ({ ...prev, description: e.currentTarget.value }))
-            }
-          />
-        </article>
-        {/*backend information handler */}
-        {pendingJob && <p role="status" className="text-center">{jobState === "processing" ? "Processing video…" : "Video queued for processing…"}</p>}
-        {showInfo.status && (
-          <p className={`text-center font-bold text-${showInfo.color}-500`}>
-            {showInfo.message}
-          </p>
-        )}
-        {/* submit& cancel button */}
-        <div className="flex self-center gap-4">
-          <button
-            className="font-medium py-2 px-6 rounded-md border border-border icon"
-            type="button"
-            onClick={() => navigate("/", { replace: true })}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading || Boolean(pendingJob)}
-            className="flex items-center justify-center gap-2 font-medium py-2 px-6 rounded-md border border-border self-center shadow-[0.1px_0.1px_10px_0.1px_#222222_inset] icon"
-          >
-            <p>{pendingJob ? "Processing" : "Submit"}</p>
-            {loading && (
-              <p className="w-5 aspect-square rounded-full border-2 border-l-bgprimary border-r-primary border-b-secondary border-t-bgprimary animate-[spin_0.3s_linear_infinite]"></p>
-            )}
-          </button>
-        </div>
+          <label className="form-field">Thumbnail
+            <span className="upload-preview">{typeof postInfo.thumbnail !== "string" ? <StillImagePreview file={postInfo.thumbnail} /> : <ImageIcon size={28} aria-hidden="true" />}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" required onChange={(event) => {
+              const file = event.target.files?.[0];
+              setPostInfo((previous) => ({ ...previous, thumbnail: file ?? "" }));
+            }} />
+          </label>
+        </section>
+
+        <footer className="workspace-panel upload-actions">
+          <div>
+            {pendingJob && <p role="status">{jobState === "processing" ? "Processing video…" : "Video queued for processing…"}</p>}
+            {showInfo.status && <p className="form-error" role="alert">{showInfo.message}</p>}
+          </div>
+          <Link href="/" className="solid-secondary">Cancel</Link>
+          <button type="submit" className="solid-primary" disabled={loading || Boolean(pendingJob)}>{(pendingJob || loading) && <Loading small />}{pendingJob ? "Processing…" : loading ? "Uploading…" : "Publish post"}</button>
+        </footer>
       </form>
-    </section>
-  ) : (
-    <section className="feed-empty">
-      <h1>Create a channel to upload videos</h1>
-      <Link className="action-button" href="/channel/create">Create channel</Link>
     </section>
   );
 }

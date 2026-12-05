@@ -4,11 +4,12 @@ import Link from "next/link";
 import Brand from "@/component/common/Brand";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Clapperboard, Compass, House, Menu, Moon, Plus, Search, Sun, UserRound, X } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PageContext, type ScreenSize, type SidebarState } from "./navigation";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { changeLoginStatus } from "./store/Slices/userSlice";
 import useApi from "./hooks/Api";
+import { useOutsideClick } from "./hooks/useOutsideClick";
 
 const sections = [
   { href: "/", label: "Home", icon: House, type: null },
@@ -18,6 +19,10 @@ const sections = [
 
 export default function App({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const header = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const accountMenu = useRef<HTMLDetailsElement>(null);
   const router = useRouter();
   const params = useSearchParams();
   const { sendRequest } = useApi();
@@ -27,13 +32,18 @@ export default function App({ children }: { children: ReactNode }) {
   const [screenSize, setScreenSize] = useState<ScreenSize>({ width: 0, height: 0 });
   const [sidebar, setSidebarToggle] = useState<SidebarState>({ status: true, type: "type1" });
   const [navOverride, setNavOverride] = useState<{ path: string; open: boolean }>();
+  const [hideHeader, setHideHeader] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
   const [message, handleNewMessage] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">();
   const [search, setSearch] = useState(params.get("q") ?? "");
+  const desktop = screenSize.width >= 900;
   const navOpen = navOverride?.path === pathname
     ? navOverride.open
-    : sidebar.status && screenSize.width >= 900;
+    : sidebar.status && desktop;
+  const drawerOpen = navOpen && !desktop;
+  const manuallyOpened = navOverride?.path === pathname && navOverride.open;
+  const compactSidebar = desktop && navOpen && hideHeader;
   const type = params.get("type");
   const categories = useAppSelector((state) => state.videos.itemsCategories);
 
@@ -44,6 +54,19 @@ export default function App({ children }: { children: ReactNode }) {
     const saved = window.localStorage.getItem("theme");
     if (saved === "light" || saved === "dark") setTheme(saved);
     return () => window.removeEventListener("resize", resize);
+  }, []);
+
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const update = () => document.documentElement.style.setProperty("--header-height", Math.ceil(element.getBoundingClientRect().height) + "px");
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--header-height");
+    };
   }, []);
 
   useEffect(() => {
@@ -60,7 +83,66 @@ export default function App({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [message]);
 
+  const closeDrawer = useCallback(() => {
+    setNavOverride({ path: pathname, open: false });
+  }, [pathname]);
+
+  const closeAccountMenu = useCallback(() => {
+    if (accountMenu.current?.open) accountMenu.current.open = false;
+  }, []);
+
+  useOutsideClick({ container: navigation, trigger: menuButton, enabled: drawerOpen || manuallyOpened, onOutside: closeDrawer });
+  useOutsideClick({ container: accountMenu, enabled: signedIn, onOutside: closeAccountMenu });
+
   useEffect(() => setSearch(params.get("q") ?? ""), [params]);
+
+  useEffect(() => {
+    setHideHeader(false);
+    let previous = Math.max(0, window.scrollY);
+    let movement = 0;
+    let frame = 0;
+    const observe = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const position = Math.max(0, window.scrollY);
+        const delta = position - previous;
+        previous = position;
+        if (drawerOpen && delta !== 0) {
+          closeDrawer();
+          return;
+        }
+        if (delta < 0) movement = Math.min(0, movement) + delta;
+        else if (delta > 0) movement = Math.max(0, movement) + delta;
+
+        if (position === 0 || movement <= -3) {
+          setHideHeader(false);
+          movement = 0;
+        } else if (movement >= 7) {
+          if (position >= (header.current?.offsetHeight ?? 0) && !header.current?.querySelector(":focus-visible")) setHideHeader(true);
+          movement = 0;
+        }
+      });
+    };
+    window.addEventListener("scroll", observe, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", observe);
+      cancelAnimationFrame(frame);
+    };
+  }, [closeDrawer, drawerOpen, pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen && !manuallyOpened) return;
+    if (drawerOpen) navigation.current?.querySelector("a")?.focus();
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeDrawer();
+        menuButton.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [closeDrawer, drawerOpen, manuallyOpened]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,9 +163,9 @@ export default function App({ children }: { children: ReactNode }) {
 
   return (
     <PageContext.Provider value={{ screenSize, setSidebarToggle, setShowCategory, handleNewMessage }}>
-      <header className="app-header">
+      <header ref={header} className="app-header" data-hidden={hideHeader && !drawerOpen} onFocusCapture={() => setHideHeader(false)}>
         <div className="app-brand">
-          <button type="button" className="icon-button" aria-label={navOpen ? "Close navigation" : "Open navigation"} aria-expanded={navOpen} aria-controls="main-navigation" onClick={() => setNavOverride({ path: pathname, open: !navOpen })}><Menu size={21} /></button>
+          <button ref={menuButton} type="button" className="icon-button menu-toggle" aria-label={navOpen ? "Close navigation" : "Open navigation"} aria-expanded={navOpen} aria-controls="main-navigation" onClick={() => setNavOverride({ path: pathname, open: !navOpen })}>{drawerOpen ? <X size={21} /> : <Menu size={21} />}</button>
           <Brand />
         </div>
         <form className="app-search" role="search" onSubmit={submitSearch}>
@@ -95,24 +177,24 @@ export default function App({ children }: { children: ReactNode }) {
           <button className="icon-button theme-toggle" aria-label="Toggle color theme" onClick={() => setTheme((current) => (current ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark" ? "light" : "dark")}><Sun className="theme-sun" size={19} /><Moon className="theme-moon" size={19} /></button>
           {signedIn ? <>
             <Link href="/post/create" className="action-button" aria-label="Create a post"><Plus size={19} /><span>Create</span></Link>
-            <details className="account-menu">
+            <details ref={accountMenu} className="account-menu">
               <summary className="avatar" aria-label="Account menu">{user.firstname?.[0]?.toUpperCase() || <UserRound size={18} />}</summary>
               <div><Link href="/channel/view">My channels</Link><Link href="/channel/create">Create channel</Link><button onClick={signOut}>Sign out</button></div>
             </details>
-          </> : <Link href="/login" className="action-button"><UserRound size={18} /><span>Sign in</span></Link>}
+          </> : <Link href="/login" className="action-button" aria-label="Sign in"><UserRound size={18} /><span>Sign in</span></Link>}
         </div>
       </header>
-      <div className="app-body" data-nav-open={navOpen}>
-        {navOpen && <button type="button" className="nav-scrim" aria-label="Close navigation" onClick={() => setNavOverride({ path: pathname, open: false })} />}
-        <aside className="app-nav" id="main-navigation" hidden={!navOpen}>
+      <div className="app-body" data-nav-open={navOpen} data-nav-compact={compactSidebar}>
+        <div className="nav-scrim" aria-hidden="true" />
+        <aside ref={navigation} className="app-nav" id="main-navigation" inert={!navOpen} aria-hidden={!navOpen}>
           <nav aria-label="Browse">
             {sections.map(({ href, label, icon: Icon, type: sectionType }) => (
-              <Link key={href} href={href} aria-current={pathname === "/" && type === sectionType ? "page" : undefined} onClick={() => setNavOverride(undefined)}><Icon size={20} />{label}</Link>
+              <Link key={href} href={href} aria-current={pathname === "/" && type === sectionType ? "page" : undefined} title={compactSidebar ? label : undefined} onClick={() => { if (!desktop) closeDrawer(); }}><Icon size={20} aria-hidden="true" /><span>{label}</span></Link>
             ))}
-            {signedIn && <Link href="/channel/view" aria-current={pathname === "/channel/view" ? "page" : undefined}><UserRound size={20} />My channels</Link>}
+            {signedIn && <Link href="/channel/view" aria-current={pathname === "/channel/view" ? "page" : undefined} title={compactSidebar ? "My channels" : undefined} onClick={() => { if (!desktop) closeDrawer(); }}><UserRound size={20} aria-hidden="true" /><span>My channels</span></Link>}
           </nav>
         </aside>
-        <main className="app-content">
+        <main className="app-content" inert={drawerOpen}>
           {showCategory && pathname === "/" && categories.length > 0 && <nav className="category-strip" aria-label="Video categories">
             {categories.map((category) => {
               const next = new URLSearchParams(params.toString());

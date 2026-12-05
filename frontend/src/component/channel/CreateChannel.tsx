@@ -1,10 +1,6 @@
+import Loading from "@/component/other/Loading";
 import { useEffect, useState } from "react";
-import {
-  IoCloudUpload,
-  IoEnterSharp,
-  IoCheckmarkCircleSharp,
-} from "react-icons/io5";
-import { FaCircleXmark } from "react-icons/fa6";
+import Link from "next/link";
 import dummyUploadAsset from "../../assets/images/dummy_upload.jpg";
 const dummyUpload = dummyUploadAsset.src;
 import { useAppDispatch as useDispatch } from "@/store/hooks";
@@ -43,6 +39,10 @@ export default function CreateChannel() {
   const [preview, setPreview] = useState({
     picture: dummyUpload,
   });
+  useEffect(() => {
+    const picture = preview.picture;
+    return () => { if (picture.startsWith("blob:")) URL.revokeObjectURL(picture); };
+  }, [preview.picture]);
   //Handle sidebar nature
   useEffect(() => {
     setSidebarToggle((prev) => ({ ...prev, type: "type2", status: false }));
@@ -107,14 +107,11 @@ export default function CreateChannel() {
           handleNewMessage("Redirecting to your channel page....");
           navigate(`/channel/${data.data.channelHandler}`);
         }
-      })
-      .finally(() => {
-        URL.revokeObjectURL(preview.picture);
       });
   };
 
   //send request to check weather handler exist or not
-  const checkhandlerAvailabilty = async (e: React.MouseEvent<SVGElement>) => {
+  const checkhandlerAvailabilty = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     if (!validateHandler(channelHandler)) {
       return;
@@ -131,151 +128,44 @@ export default function CreateChannel() {
     );
   }; //Form that collect information that required to create a channel,extra thing used - used URL.createObjectURL() to preview picture nad banner
   return (
-    <section className="absolute top-0 left-0 w-screen h-screen text-text flex flex-col items-center-safe justify-center-safe gap-4 p-2 md:p-4 z-50 backdrop-blur-xs">
-      <div className="flex flex-col gap-4 rounded-xl p-4 border border-border w-full md:w-3/4 xl:w-[40%] bg-border">
-        <h2 className="font-bold text-xl sm:text-2xl">How you'll appear</h2>
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col items-center gap-1 w-full"
-        >
-          {/* channel picture */}
-          <article className="flex flex-col items-center-safe gap-2 mt-14">
-            <div
-              style={{ backgroundImage: `url(${preview.picture})` }}
-              className={`border border-border w-full min-w-30 max-w-80 aspect-square rounded-full bg-cover bg-center`}
-            ></div>
-            <div className="my-4">
-              <label
-                htmlFor="cpicture"
-                id="cpictureLabel"
-                className=" after:content-['*'] after:text-red-600 after:ml-1 text-tertiary cursor-pointer"
-              >
-                Select Picture
-              </label>
-              <input
-                className="hidden"
-                type="file"
-                name="cpicture"
-                id="cpicture"
-                accept="image/png, image/jpeg, image/webp,image/jpg"
-                onChange={(e) => {
-                  setChannelPicture(e.target.files[0]);
-                  setPreview((prev) => ({
-                    ...prev,
-                    picture: URL.createObjectURL(e.target.files[0]),
-                  }));
-                }}
-              />
-            </div>
-          </article>
-          {/* channel name */}
-          <article className="whitespace-nowrap flex flex-col items-center min-w-[64%] max-w-96">
-            <label
-              htmlFor="cname"
-              id="cnameLabel"
-              className="bg-border ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-            >
-              Name
-            </label>
-            <input
-              type="text"
-              name="cname"
-              id="cname"
-              value={channelName}
-              className="border border-borderhover rounded-md p-3 -mt-3 w-full  outline-none focus:border-tertiary"
-              placeholder=""
-              aria-required
-              onChange={(e) => {
-                setChannelName(e.target.value);
-                setChannelHandler(
-                  `@${e.target.value.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()}`,
-                );
-              }}
-            />
-          </article>
-          {/* channel handler */}
-          <article className="relative whitespace-nowrap flex flex-col items-center justify-center min-w-[64%] max-w-96">
-            <label
-              htmlFor="chandler"
-              id="chandlerLabel"
-              className="bg-border ml-4 z-2 w-fit self-start after:content-['*'] after:text-red-600 after:ml-1"
-            >
-              Handle
-            </label>
-            <input
-              type="text"
-              name="chandler"
-              id="chandler"
-              value={channelHandler}
-              className="border border-borderhover rounded-md outline-none focus:border-tertiary p-3 -mt-3 w-full"
-              placeholder="@...."
-              aria-required
-              onChange={(e) => {
-                setChannelHandler(e.target.value);
-                setHandlerAvailability("na");
-              }}
-            />
-            <div className="absolute right-2 mt-3">
-              {HandlerLoading ? (
-                <p className="w-5 aspect-square rounded-full border-2 border-l-bgprimary border-r-primary border-b-secondary border-t-bgprimary animate-[spin_0.3s_linear_infinite]"></p>
-              ) : handlerAvailability == "yes" ? (
-                <IoCheckmarkCircleSharp
-                  title="available"
-                  className="text-green-500 text-2xl icon"
-                />
-              ) : handlerAvailability == "no" ? (
-                <FaCircleXmark
-                  title="available"
-                  className="text-red-500 text-2xl icon"
-                />
-              ) : (
-                <IoEnterSharp
-                  title="check handler availability"
-                  className="text-tertiary text-2xl icon"
-                  onClick={checkhandlerAvailabilty}
-                />
-              )}
-            </div>
-          </article>
-          <small className="min-w-[64%] max-w-96 text-[9px] mt-10">
-            By clicking Create channel, you agree to{" "}
-            <span className="text-tertiary">UniTube's Terms of Service.</span>
-            Changes made to your name and profile picture are visible only on
-            YouTube and not other Google services.{" "}
-            <span className="text-tertiary">Learn more</span>
-          </small>
-          {/*backend information handler */}
-          {showInfo.status && (
-            <p className={`text-center font-bold text-${showInfo.color}-500`}>
-              {showInfo.message}
-            </p>
-          )}
-          {/* submit& cancel button */}
-          <div className="flex self-end justify-end mt-5 gap-2">
-            <button
-              className="font-medium p-2 rounded-md border border-border icon"
-              onClick={() => navigate("/", { replace: true })}
-            >
-              Cancel
-            </button>
-            <button
-              disabled={
-                loading ||
-                channelName.length == 0 ||
-                channelHandler.length == 0 ||
-                handlerAvailability == "no"
-              }
-              type="submit"
-              className="flex items-center justify-center gap-2 font-medium p-2 rounded-md border border-border self-center shadow-[0.1px_0.1px_10px_0.1px_#222222_inset] icon text-tertiary"
-            >
-              <p>Create Channel</p>
-              {loading && (
-                <p className="w-5 aspect-square rounded-full border-2 border-l-bgprimary border-r-primary border-b-secondary border-t-bgprimary animate-[spin_0.3s_linear_infinite]"></p>
-              )}
-            </button>
+    <section className="workspace create-channel-workspace">
+      <header className="page-heading">
+        <h1>Create a channel</h1>
+        <p>Choose the name, handle, and picture viewers will see.</p>
+      </header>
+      <form className="workspace-panel create-channel-form" onSubmit={handleSubmit}>
+        <label className="form-field">Profile picture
+          <img className="avatar create-channel-avatar" src={preview.picture} alt="Profile picture preview" />
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/avif" required onChange={(event) => {
+            const file = event.target.files?.[0];
+            setChannelPicture(file ?? null);
+            setPreview({ picture: file ? URL.createObjectURL(file) : dummyUpload });
+          }} />
+        </label>
+        <label className="form-field">Channel name
+          <input required minLength={4} maxLength={100} value={channelName} onChange={(event) => {
+            setChannelName(event.target.value);
+            setChannelHandler("@" + event.target.value.replace(/[^a-zA-Z0-9]/g, "").toLowerCase().slice(0, 30));
+            setHandlerAvailability("na");
+          }} />
+        </label>
+        <div className="form-field">
+          <label htmlFor="channel-handle">Handle</label>
+          <div className="form-inline">
+            <input id="channel-handle" required maxLength={31} value={channelHandler} placeholder="@yourchannel" onChange={(event) => {
+              setChannelHandler(event.target.value);
+              setHandlerAvailability("na");
+            }} />
+            <button type="button" className="solid-secondary" disabled={HandlerLoading} onClick={checkhandlerAvailabilty}>{HandlerLoading && <Loading small />}{HandlerLoading ? "Checking…" : "Check availability"}</button>
           </div>
-        </form>
-      </div>
+          {handlerAvailability !== "na" && <p role="status">{handlerAvailability === "yes" ? "Handle is available." : "This handle is taken."}</p>}
+        </div>
+        {showInfo.status && <p role={showInfo.color === "red" ? "alert" : "status"} className={showInfo.color === "red" ? "form-error" : undefined}>{showInfo.message}</p>}
+        <footer className="upload-actions">
+          <Link href="/channel/view" className="solid-secondary">Cancel</Link>
+          <button type="submit" className="solid-primary" disabled={loading || handlerAvailability === "no"}>{loading && <Loading small />}{loading ? "Creating…" : "Create channel"}</button>
+        </footer>
+      </form>
     </section>
   );
 }

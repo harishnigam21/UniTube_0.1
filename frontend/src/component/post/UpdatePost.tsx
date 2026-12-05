@@ -1,4 +1,6 @@
-import { backendHost } from "@/config";
+import Loading from "../other/Loading";
+import StillImagePreview from "../other/StillImagePreview";
+import { stillThumbnailUrl } from "@/config";
 import type { VideoSummary } from "@/types";
 import { useEffect, useState } from "react";
 import { IoCloudUpload, IoEnterSharp } from "react-icons/io5";
@@ -44,20 +46,6 @@ export default function UpdatePost({
   const [preview, setPreview] = useState({
     thumbnail: vid.thumbnail as string | File,
   });
-  //when older thumbnail is replaced
-  const [previewUrl, setPreviewUrl] = useState("");
-  useEffect(() => {
-    if (!preview.thumbnail) {
-      setPreviewUrl("");
-      return;
-    }
-    if (preview.thumbnail instanceof File) {
-      const objectUrl = URL.createObjectURL(preview.thumbnail);
-      setPreviewUrl(objectUrl);
-      return () => URL.revokeObjectURL(objectUrl);
-    }
-    setPreviewUrl(`${backendHost}/${preview.thumbnail}`);
-  }, [preview.thumbnail]);
   const [tag, setTag] = useState("");
   const [detail, setDetail] = useState({ key: "", value: "" });
   //show message to user
@@ -157,11 +145,12 @@ export default function UpdatePost({
   };
 
   return (
-    <section className="fixed overflow-auto noscrollbar bg-bgprimary z-100 top-0 left-0 w-full h-full text-text flex flex-col justify-center gap-4 p-8 md:p-4">
+    <section className="edit-post-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-post-heading">
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-8 w-full md:w-3/4 xl:w-1/2 self-center h-9/10 justify-center overflow-auto [scrollbar-width:none]"
+        className="workspace-panel edit-post-form"
       >
+        <header className="page-heading"><h1 id="edit-post-heading">Edit post</h1></header>
         {/* 1st row category,tag,details,thumbnail*/}
         <article className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* row category,tag,details */}
@@ -348,10 +337,11 @@ export default function UpdatePost({
             <div
               className="relative border border-border w-full h-full min-h-50 rounded-md overflow-hidden bg-cover bg-center"
               style={{
-                backgroundImage: previewUrl ? `url(${previewUrl})` : "none",
+                backgroundImage: typeof preview.thumbnail === "string" && preview.thumbnail ? `url(${stillThumbnailUrl(preview.thumbnail)})` : undefined,
                 backgroundColor: "#1a1a1a",
               }}
             >
+              {typeof preview.thumbnail !== "string" && <StillImagePreview file={preview.thumbnail} />}
               <ImCross
                 className="icon absolute top-1 right-1 text-2xl text-red-500"
                 onClick={() => {
@@ -425,7 +415,7 @@ export default function UpdatePost({
         {/* submit& cancel button */}
         <div className="flex self-center gap-4">
           <button
-            className="font-medium py-2 px-6 rounded-md border border-border icon"
+            className="solid-secondary"
             onClick={() => {
               setShowUpdate(false);
               setShowOption(false);
@@ -435,11 +425,11 @@ export default function UpdatePost({
           </button>
           <button
             type="submit"
-            className="flex items-center justify-center gap-2 font-medium py-2 px-6 rounded-md border border-border self-center shadow-[0.1px_0.1px_10px_0.1px_#222222_inset] icon"
+            className="solid-primary"
           >
             <p>Update</p>
             {loading && (
-              <p className="w-5 aspect-square rounded-full border-2 border-l-bgprimary border-r-primary border-b-secondary border-t-bgprimary animate-[spin_0.3s_linear_infinite]"></p>
+              <Loading small />
             )}
           </button>
         </div>
