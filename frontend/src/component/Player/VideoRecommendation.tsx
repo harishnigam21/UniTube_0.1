@@ -1,0 +1,37 @@
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { backendHost } from "@/config";
+import useApi from "@/hooks/Api";
+import { selectRecommendations } from "@/store/Selectors/videoSelectors";
+import { useAppSelector } from "@/store/hooks";
+import type { VideoFeed, VideoSummary } from "@/types";
+
+export default function VideoRecommendation({ id, tags }: { id: string; tags?: string[] }) {
+  const recommendations = useAppSelector((state) => selectRecommendations(state, tags, id));
+  const [fallback, setFallback] = useState<VideoSummary[]>([]);
+  const { sendRequest } = useApi();
+  const hasRecommendations = recommendations.length > 0;
+
+  useEffect(() => {
+    if (hasRecommendations) return;
+    let active = true;
+    sendRequest<VideoFeed>("posts?type=video&limit=6", "GET", null, {}, false).then((result) => {
+      if (active && result.success) setFallback(result.data.data);
+    });
+    return () => { active = false; };
+  }, [hasRecommendations, sendRequest]);
+
+  const items = hasRecommendations ? recommendations : fallback.filter((video) => video._id !== id);
+  if (!items.length) return null;
+
+  return <aside className="watch-recommendations" aria-label="Recommended videos">
+    <h2>Up next</h2>
+    {items.map((video) => <Link key={video._id} href={"/watch?v=" + encodeURIComponent(video._id)}>
+      <div className="feed-thumbnail">
+        {video.thumbnail && <img src={backendHost + "/" + video.thumbnail} alt="" loading="lazy" />}
+        {video.duration && <span className="duration">{video.duration}</span>}
+      </div>
+      <div><strong>{video.title}</strong><p>{video.channel_id?.channelName}</p></div>
+    </Link>)}
+  </aside>;
+}

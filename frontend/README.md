@@ -1,16 +1,34 @@
-# React + Vite
+# UniTube frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The frontend uses the Next.js App Router, React, and TypeScript. Install and start it from this directory.
 
-Currently, two official plugins are available:
+```sh
+npm ci
+npm run dev
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Open http://localhost:3000. The Express backend runs separately. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_BACKEND_HOST` if the API address differs from the local default. Existing environments can still use `VITE_BACKEND_HOST`.
 
-## React Compiler
+## Server-rendered feed
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Next.js restores the user from its HttpOnly session cookie on each full page render and shares that result with the server-rendered feed. The account profile initializes Redux, while the refresh cookie and server-issued access token stay out of the rendered page.
 
-## Expanding the ESLint configuration
+Sign-in and sign-out pass through the Next.js frontend origin so Next.js can read the session cookie even when Express uses a separate hostname. If you signed in before this change and the cookie exists only on the Express hostname, sign in once again. Set the optional server-only `BACKEND_INTERNAL_URL` if Next.js needs a different network address to reach Express.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+There is no browser session bootstrap call. If a protected browser request later needs to renew its access token, the client uses the same-origin auth route and retries the request once.
+
+## Branding
+
+Add these public variables to `frontend/.env.local` or `frontend/.env`.
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_APP_NAME` | Brand name in the header, account pages, and browser title. Defaults to UniTube. |
+| `NEXT_PUBLIC_APP_DESCRIPTION` | Page metadata description. |
+| `NEXT_PUBLIC_APP_LOGO_URL` | Optional URL or public-directory path, such as `/brand/logo.png`. Leave empty to use the built-in play mark. |
+| `NEXT_PUBLIC_APP_ICON_URL` | Optional favicon URL or public-directory path. Defaults to `/favicon.ico`. |
+| `NEXT_PUBLIC_BACKEND_HOST` | Base URL of the Express API. |
+
+Restart the development server after changing these values. Rebuild in production because Next.js embeds public variables at build time.
+
+Run `npm run typecheck` to check types. Run `npm run build` followed by `npm start` to serve a production build.

@@ -1,6 +1,27 @@
 # UniTube
 
-This project is mainly based optimized for dark view, light view is also optimized but may face small issues
+UniTube is a video platform with a Next.js and TypeScript frontend and an Express and TypeScript API.
+
+## API sessions and deployment
+
+The frontend renews expired access tokens through `GET /refresh` and retries the interrupted request once. Express uses 15-minute access tokens and a seven-day HttpOnly refresh cookie. `POST /logout` invalidates the session and its access tokens. Existing signed refresh cookies can still renew.
+
+Set `NODE_ENV=production` behind HTTPS for secure cookies. If the frontend and API are on different sites and require cross-site cookies, set `AUTH_COOKIE_SAME_SITE=none` and configure `FRONTEND_HOST` with the exact frontend origin. Prefer same-site deployment where possible. Use ingress rate limits for sign-in, registration, and uploads. The API exposes `GET /health/ready` for MongoDB readiness checks.
+
+The feed and channel queries use compound indexes declared in the models. Apply indexes before directing production traffic to the new release if automatic index creation is disabled. Existing databases may retain the old `users.password_1` unique index. Review and drop that specific legacy index through your normal database migration process.
+
+Run `npm test` separately in `backend` and `frontend` for session and retry regression tests.
+
+## Run locally
+
+Use Node.js 22 or newer. Install dependencies with `npm ci` in each of the `backend` and `frontend` directories.
+
+1. Copy `backend/.env.example` to `backend/.env`. Set your MongoDB connection string and use separate random secrets for the two JWT keys. MongoDB must support transactions. Use a replica set or MongoDB Atlas.
+2. Start the API with `npm run dev` from `backend`. Express defaults to port 5003.
+3. Start Next.js with `npm run dev` from `frontend` and open http://localhost:3000. If your API runs on a different address, copy `frontend/.env.example` to `frontend/.env.local` and set `NEXT_PUBLIC_BACKEND_HOST`. Set `FRONTEND_HOST` in the backend to the exact browser origin for credentialed requests.
+4. For production, run `npm run build` and then `npm start` from each directory.
+
+Express creates `backend/uploads` on startup. Keep the existing uploads folder when migrating a database with media records.
 
 # 🖥️ Frontend Overview
 
@@ -19,13 +40,6 @@ Unitube is a YouTube-style video platform where users can:
 - Comment and reply to comments
 - Like / dislike comments
 
-📌 Project setup
-1.1 unzip file, go to project folder.
-1.2 folder don't contain node modules, so just run,
-npm install command
-1.3 After successful installation start server using command
-npm start
-
 📌 How the Frontend Works
 
 1. Authentication
@@ -37,8 +51,8 @@ npm start
    1.6 The homepage shows a list of posts (videos).
    1.7 Feed uses cursor-based pagination.
    1.8 First load: /posts?limit=5
-   1.9 Next loads: /posts?cursor=<timestamp>&limit=5
-   1.10 This allows infinite scrolling without page numbers.
+   1.9 Next loads: /posts?cursor=<nextCursor>&limit=5
+   1.10 Select Load more to request the next page.
 
 2. Channel Features
    2.1 Users can create a channel (with banner and picture images).
@@ -65,14 +79,6 @@ npm start
    4.Cursor pagination should show a “load more” or auto-scroll to fetch more posts.
 
 # 🖥️ Backend Overview
-
-📌 Project setup
-1.1 unzip file, go to project folder.
-1.2 folder don't contain node modules, so just run,
-npm install command
-1.3 After successful installation start server using command
-npm start
-for development purpose : npm run dev
 
 📌 Multer Uploads Note
 NOTE : This project uses multer for file uploads (thumbnail, channelPicture, channelBanner, videoURL etc.).
@@ -201,9 +207,9 @@ Base URL (Live) : https://api.unitube.harishnigam.cloud/
     route : /posts
     live link : https://api.unitube.harishnigam.cloud/posts
     requirement : token at header with key name 'Authorization'
-    query params : cursor(optional), limit(optional, max 20)
+    Query parameters include cursor, limit (maximum 10), category, type, and q for search.
     example : /posts?limit=10
-    /posts?cursor=2025-01-01T00:00:00.000Z&limit=10
+    /posts?type=video&category=travel&q=mountains&limit=10
 
 ------------------------------POST INTERACTIONS----------------------------------
 

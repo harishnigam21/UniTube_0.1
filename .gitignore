@@ -1,3 +1,8 @@
 node_modules/
 uploads/
 .env
+.next/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.env.local
