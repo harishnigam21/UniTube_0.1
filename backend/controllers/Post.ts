@@ -118,15 +118,8 @@ export const getPost = async (req: Request, res: Response) => {
 
 export const getMorePost = async (req: Request, res: Response) => {
   const { cursor, category, type, q, limit, channel } = req.query;
-  const [timestamp, cursorId, extra] = typeof cursor === "string" ? cursor.split("|") : [];
+  const [timestamp, cursorId] = typeof cursor === "string" ? cursor.split("|") : [];
   const cursorDate = timestamp ? new Date(timestamp) : null;
-  if (cursor !== undefined && (!cursorDate || Number.isNaN(cursorDate.getTime()) ||
-    (cursorId !== undefined && !mongoose.isObjectIdOrHexString(cursorId)) || extra !== undefined)) {
-    return res.status(400).json({ message: "Invalid cursor." });
-  }
-  if (channel !== undefined && (typeof channel !== "string" || !mongoose.isObjectIdOrHexString(channel))) {
-    return res.status(400).json({ message: "Invalid channel ID." });
-  }
 
   const pageSize = Math.max(1, Math.min(typeof limit === "string" ? parseInt(limit, 10) || 5 : 5, 10));
   const keyword = typeof q === "string" ? q.trim().slice(0, 150) : "";
@@ -248,7 +241,6 @@ export const updatePost = async (req: Request, res: Response) => {
   }
   if (typeof changes.category === "string") changes.category = changes.category.trim().toLowerCase();
   if (req.file) changes.thumbnail = req.file.path.replace(/\\/g, "/");
-  if (!Object.keys(changes).length) return res.status(422).json({ message: "No post changes were provided." });
 
   let previous;
   try {

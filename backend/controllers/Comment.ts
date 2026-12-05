@@ -149,7 +149,7 @@ export const postComment = async (req: Request, res: Response) => {
       post_id: req.params.id,
       user_id: req.user.id,
       parent_id,
-      commentText: commentText.trim(),
+      commentText,
       postedAt: getNextDate(),
     });
     console.log(
@@ -208,18 +208,12 @@ export const deleteComment = async (req: Request, res: Response) => {
 export const updateComment = async (req: Request, res: Response) => {
   const { txt } = req.body ?? {};
   try {
-    if (typeof txt !== "string" || !txt.trim() || txt.trim().length > 1000) {
-      console.warn(
-        `Invalid update is done by ${req.user.id} to comment ${req.params.id} `
-      );
-      return res.status(422).json({ message: "Not valid comment" });
-    }
     const updateComment = await Comment.findOneAndUpdate(
       {
         _id: req.params.id,
         user_id: req.user.id,
       },
-      { $set: { commentText: txt.trim() } },
+      { $set: { commentText: txt } },
       { new: true }
     );
     if (!updateComment) {

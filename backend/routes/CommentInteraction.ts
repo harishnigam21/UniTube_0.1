@@ -1,11 +1,17 @@
 import express from "express";
-import Validate from "../middlewares/validators/mongooseIDValidation.js";
-import {
-  commentDislike,
-  commentLike,
-} from "../controllers/CommentInteraction.js";
+import mongoose from "mongoose";
+import { commentLike, commentDislike } from "../controllers/CommentInteraction.js";
 import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
+
 const router = express.Router();
-router.route("/clike/:id").patch(jwtVerifier, Validate, commentLike);
-router.route("/cdislike/:id").patch(jwtVerifier, Validate, commentDislike);
+router.param("id", (_req, res, next, id: string) => {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    return res.status(417).json({ success: false, message: "Invalid product ID format" });
+  }
+  next();
+});
+
+router.patch("/clike/:id", jwtVerifier, commentLike);
+router.patch("/cdislike/:id", jwtVerifier, commentDislike);
+
 export default router;

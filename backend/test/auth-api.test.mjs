@@ -106,6 +106,19 @@ test("session renewal, revoked access, and protected route coverage", async (t) 
   assert.deepEqual(page.categories, ["Travel"]);
   assert.equal((await request("/posts?cursor=invalid", { headers: auth(renewed.acTk) })).status, 400);
 
+  const authorization = auth(renewed.acTk);
+  assert.equal((await request("/posts?limit=2&limit=3", { headers: authorization })).status, 400);
+  assert.equal((await request("/posts?channel=broken", { headers: authorization })).status, 400);
+  assert.equal((await request("/channel/@bad!", { headers: authorization })).status, 422);
+  assert.equal((await request("/like/bad", { method: "PATCH", headers: authorization })).status, 417);
+
+  const json = (body) => ({ method: "PATCH", headers: { ...authorization, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await request("/comment/" + id, json({ txt: "   " }))).status, 422);
+  assert.equal((await request("/comment/" + id, json({ txt: "a".repeat(1001) }))).status, 422);
+  assert.equal((await request("/post/" + id, json({ details: { "bad.key": "text" } }))).status, 422);
+  assert.equal((await request("/post/" + id, json({}))).status, 422);
+  assert.equal((await request("/update_channel/" + id, json({ channelPicture: "https://user:secret@example.com/image.png" }))).status, 422);
+
   const logout = await request("/logout", { method: "POST", headers: { Cookie: cookie } });
   assert.equal(logout.status, 200);
   assert.equal((await request("/refresh", { headers: { Cookie: cookie } })).status, 401);
