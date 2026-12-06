@@ -53,8 +53,12 @@ function validatePostBody(create: boolean): RequestHandler {
       if (typeof body.channel_id !== "string" || !mongoose.isObjectIdOrHexString(body.channel_id)) return reject("Invalid channel ID.");
       if (typeof body.title !== "string" || body.title.trim().length < 3 || body.title.length > 200) return reject("Enter a title of 3 to 200 characters.");
       if (typeof body.type !== "string" || !postTypes.has(body.type.toLowerCase())) return reject("Invalid post type.");
-      if ((!files?.thumbnail?.[0] || !files?.videoURL?.[0]) &&
-          (typeof body.thumbnail !== "string" || typeof body.videoURL !== "string")) return reject("A thumbnail and video are required.");
+      if (req.is("multipart/form-data")) {
+        if (!files?.thumbnail?.[0] || !files?.videoURL?.[0]) return reject("A thumbnail and video are required.");
+      } else if (typeof body.videoURL !== "string" || !body.videoURL ||
+        (body.thumbnail !== undefined && (typeof body.thumbnail !== "string" || !body.thumbnail))) {
+        return reject("A valid video upload and optional thumbnail are required.");
+      }
       if ((files?.thumbnail?.[0]?.size ?? 0) > 5 * 1024 * 1024) return reject("The thumbnail must be at most 5 MB.", 413);
     } else if (!req.file && body.thumbnail === undefined && ["category", "tags", "description", "details"].every((field) => body[field] === undefined)) {
       return reject("No post changes were provided.");

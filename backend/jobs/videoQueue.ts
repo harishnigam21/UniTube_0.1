@@ -10,6 +10,7 @@ export interface VideoJob {
   tags: string[];
   thumbnail: string;
   videoURL: string;
+  streamURL?: string;
   description?: string;
   details: Record<string, string>;
 }

@@ -4,7 +4,12 @@ export type MediaField = "thumbnail" | "videoURL" | "channelPicture" | "channelB
 type SignedUpload = { endpoint: string; params: Record<string, string> };
 export type RequestSignature = (path: string, method: string, body: unknown) => Promise<ApiResult<SignedUpload>>;
 
-export type UploadOptions = { channelId?: string; postType?: string };
+export type UploadOptions = {
+  channelId?: string;
+  postType?: string;
+  generateThumbnail?: boolean;
+  audioOnly?: boolean;
+};
 
 export async function uploadMedia(
   request: RequestSignature,

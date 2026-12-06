@@ -11,6 +11,9 @@ const formats = {
   video: ["mp4", "webm", "mov", "wav"],
 };
 
+const hlsTransform = "sp_hd";
+const posterTransform = "c_limit,so_0,w_640";
+
 export const postTypes = new Set(["video", "short", "audio", "news", "podcast", "playlist", "course"]);
 
 function mediaFolder(user: string, field: string, postType?: unknown) {
@@ -69,15 +72,22 @@ export async function verifyMedia(value: unknown, user: string, field: string, p
       (type === "video" && (!Number.isFinite(duration) || duration < 0))) {
     throw new HttpError(422, "Uploaded media does not meet format or size requirements.");
   }
-  const url = "https://res.cloudinary.com/" + config.cloud + "/" + type + "/upload/v" + Number(asset.version) + "/" + value.split("/").map(encodeURIComponent).join("/") + "." + asset.format;
-  return { url, duration };
+  const baseURL = "https://res.cloudinary.com/" + config.cloud + "/" + type + "/upload/";
+  const assetPath = "v" + Number(asset.version) + "/" + value.split("/").map(encodeURIComponent).join("/");
+  const hasVideoFrames = type === "video" && asset.width > 0 && asset.height > 0 && asset.format !== "wav";
+  return {
+    url: baseURL + assetPath + "." + asset.format,
+    duration,
+    streamURL: hasVideoFrames ? baseURL + hlsTransform + "/" + assetPath + ".m3u8" : undefined,
+    posterURL: hasVideoFrames ? baseURL + posterTransform + "/" + assetPath + ".jpg" : undefined,
+  };
 }
 
 const router = Router();
 router.post("/media/sign", jwtVerifier, async (req, res) => {
   const config = cloudinaryConfig();
   if (!config) throw new HttpError(503, "Media uploads are unavailable.");
-  const { field, channelId, postType } = req.body ?? {};
+  const { field, channelId, postType, generateThumbnail, audioOnly } = req.body ?? {};
   if (!["videoURL", "thumbnail", "channelPicture", "channelBanner", "pic"].includes(field)) {
     throw new HttpError(422, "Invalid media field.");
   }
@@ -88,16 +98,35 @@ router.post("/media/sign", jwtVerifier, async (req, res) => {
   }
   const type = field === "videoURL" ? "video" : "image";
   const folder = mediaFolder(req.user.id, field, postType);
+  res.json(signMediaUpload(config, type, folder, field, generateThumbnail === true, audioOnly === true));
+});
+
+export function signMediaUpload(
+  config: NonNullable<ReturnType<typeof cloudinaryConfig>>,
+  type: keyof typeof formats,
+  folder: string,
+  field: string,
+  generateThumbnail: boolean,
+  audioOnly: boolean,
+) {
+  const eager = type === "video" && !audioOnly
+    ? [hlsTransform + "/m3u8", ...(generateThumbnail ? [posterTransform + "/jpg"] : [])].join("|")
+    : null;
   const params = {
     allowed_formats: formats[type].join(","),
     asset_folder: folder,
+    ...(eager ? { eager, eager_async: "true" } : {}),
     overwrite: "false",
     public_id: folder + "/" + field + "-" + randomUUID(),
     timestamp: String(Math.floor(Date.now() / 1000)),
   };
-  const signature = createHash("sha256").update(Object.entries(params).map(([key, value]) => key + "=" + value).join("&") + config.secret).digest("hex");
-  res.json({ endpoint: "https://api.cloudinary.com/v1_1/" + config.cloud + "/" + type + "/upload", params: { ...params, api_key: config.key, signature } });
-});
+  const signedFields = Object.entries(params).map(([key, value]) => key + "=" + value).sort().join("&");
+  const signature = createHash("sha256").update(signedFields + config.secret).digest("hex");
+  return {
+    endpoint: "https://api.cloudinary.com/v1_1/" + config.cloud + "/" + type + "/upload",
+    params: { ...params, api_key: config.key, signature },
+  };
+}
 
 router.patch("/profile/picture", jwtVerifier, async (req, res) => {
   const { url } = await verifyMedia(req.body?.pic, req.user.id, "pic");

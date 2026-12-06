@@ -293,10 +293,6 @@ export const createPost = async (req: Request, res: Response) => {
   const files = Array.isArray(req.files) ? undefined : req.files;
   let thumbnail = files?.thumbnail?.[0]?.path.replace(/\\/g, "/");
   let videoURL = files?.videoURL?.[0]?.path.replace(/\\/g, "/");
-  if ((!thumbnail || !videoURL) && (!req.body.thumbnail || !req.body.videoURL)) {
-    await discardUploads(req);
-    return res.status(422).json({ message: "Thumbnail and video are required." });
-  }
   try {
     if (!await Channel.exists({ _id: channel_id, user_id: req.user.id })) {
       await discardUploads(req);
@@ -308,25 +304,35 @@ export const createPost = async (req: Request, res: Response) => {
   }
 
   let duration: number | undefined;
-  if (!thumbnail || !videoURL) {
+  let streamURL: string | undefined;
+  if (!videoURL) {
     const [image, video] = await Promise.all([
-      verifyMedia(req.body.thumbnail, req.user.id, "thumbnail", type),
+      req.body.thumbnail === undefined ? null : verifyMedia(req.body.thumbnail, req.user.id, "thumbnail", type),
       verifyMedia(req.body.videoURL, req.user.id, "videoURL", type),
     ]);
-    thumbnail = image.url;
+    thumbnail = image?.url ?? video.posterURL;
+    streamURL = video.streamURL;
     videoURL = video.url;
     duration = Math.floor(video.duration);
+  }
+
+  if (!thumbnail) {
+    await discardUploads(req);
+    return res.status(422).json({ message: "Audio-only uploads need a thumbnail image." });
   }
 
   const postId = new mongoose.Types.ObjectId().toHexString();
   const data: VideoJob = {
     postId, user_id: req.user.id, channel_id, title: title.trim(), type: type.toLowerCase(),
-    category: category.trim().toLowerCase(), tags, thumbnail, videoURL, description, details,
+    category: category.trim().toLowerCase(), tags, thumbnail, videoURL, streamURL, description, details,
   };
   if (duration !== undefined || !videoQueueEnabled) {
     try {
       await processVideo(data, duration);
-      return res.status(201).json({ message: "Video published.", postId });
+      return res.status(201).json({
+        message: streamURL ? "Video published. Streaming qualities are being prepared." : "Video published.",
+        postId,
+      });
     } catch (error) {
       if (error instanceof InvalidVideo) return res.status(422).json({ message: error.message });
       throw error;

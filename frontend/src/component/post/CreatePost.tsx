@@ -66,6 +66,9 @@ export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
     return () => { if (url.startsWith("blob:")) URL.revokeObjectURL(url); };
   }, [preview.video]);
 
+  const audioOnly = postInfo.videoURL instanceof File &&
+    (postInfo.videoURL.type.startsWith("audio/") || /\.wav$/i.test(postInfo.videoURL.name));
+
   //form field validation
   const validateData = () => {
     // Title
@@ -84,12 +87,12 @@ export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
       return false;
     }
     //  File Validation (Checking objects, not URLs)
-    if (!postInfo.thumbnail || !(postInfo.thumbnail instanceof File)) {
-      showInfoFunc("red", "Please select a valid thumbnail file");
-      return false;
-    }
     if (!postInfo.videoURL || !(postInfo.videoURL instanceof File)) {
       showInfoFunc("red", "Please select a valid Video file");
+      return false;
+    }
+    if (audioOnly && !(postInfo.thumbnail instanceof File)) {
+      showInfoFunc("red", "Choose a thumbnail for your audio file.");
       return false;
     }
     //  Description
@@ -173,12 +176,16 @@ export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
     const destination = handler ? "/channel/" + encodeURIComponent(handler) : "/";
     setUploading(true);
     try {
-      if (!(postInfo.thumbnail instanceof File) || !(postInfo.videoURL instanceof File)) return;
-      const options = { channelId: postInfo.channel_id, postType: postInfo.type };
-      const { thumbnail, videoURL } = await upload(sendRequest, [
-        ["thumbnail", postInfo.thumbnail],
-        ["videoURL", postInfo.videoURL],
-      ], options);
+      if (!(postInfo.videoURL instanceof File)) return;
+      const thumbnailFile = postInfo.thumbnail instanceof File ? postInfo.thumbnail : null;
+      const files: ["videoURL" | "thumbnail", File][] = [["videoURL", postInfo.videoURL]];
+      if (thumbnailFile) files.push(["thumbnail", thumbnailFile]);
+      const { thumbnail, videoURL } = await upload(sendRequest, files, {
+        channelId: postInfo.channel_id,
+        postType: postInfo.type,
+        generateThumbnail: !thumbnailFile,
+        audioOnly,
+      });
       const data = { ...postInfo, thumbnail, videoURL, tags: postInfo.tags.join(",") };
       const result = await sendRequest<{ message: string; jobId?: string; ticket?: string }>("create_post", "POST", data, {}, false);
       if (!result.success) {
@@ -272,12 +279,13 @@ export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
               setPreview((previous) => ({ ...previous, video: file ? URL.createObjectURL(file) + "#t=0.1" : "" }));
             }} />
           </label>
-          <label className="form-field">Thumbnail
+          <label className="form-field">{audioOnly ? "Thumbnail" : "Thumbnail (optional)"}
             <span className="upload-preview">{typeof postInfo.thumbnail !== "string" ? <StillImagePreview file={postInfo.thumbnail} name={postInfo.title} /> : <ImageInitial name={postInfo.title} className="still-image-preview" />}</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" required onChange={(event) => {
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" required={audioOnly} onChange={(event) => {
               const file = event.target.files?.[0];
               setPostInfo((previous) => ({ ...previous, thumbnail: file ?? "" }));
             }} />
+            {!audioOnly && <small>Leave blank to use a frame from your video.</small>}
           </label>
         </section>
 

@@ -201,7 +201,7 @@ function ActiveShort({ clip, initialVideo, muted, setMuted, getFullscreenTarget 
 
   return <>
     <div className="shorts-stage">
-      {video ? <VideoPlayer short postId={video._id} url={video.videoURL} poster={thumbnail} title={video.title} initiallyMuted={muted} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
+      {video ? <VideoPlayer short postId={video._id} url={video.videoURL} streamURL={video.streamURL} poster={thumbnail} title={video.title} initiallyMuted={muted} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
         onViewRecorded={(views) => setVideo((current) => current ? { ...current, views } : current)}
         onError={() => { setVideo(null); setError("Could not play this short."); }} />
         : <>
