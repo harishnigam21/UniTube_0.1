@@ -5,10 +5,12 @@ import Loading from "../other/Loading";
 import ImageWithFallback from "../common/ImageWithFallback";
 import { ShortStageSkeleton } from "./ShortsSkeleton";
 import usePlaybackView from "./usePlaybackView";
+import useHlsPlayback from "./useHlsPlayback";
 
 interface Props {
   postId: string;
   url: string;
+  streamURL?: string;
   onViewRecorded?: (views: number) => void;
   poster?: string;
   title: string;
@@ -37,7 +39,7 @@ function captionTracks(media: HTMLVideoElement) {
 }
 
 export default function VideoPlayer({
-  postId, url, poster, title, short, initiallyMuted = false, onMuteChange, onError,
+  postId, url, streamURL, poster, title, short, initiallyMuted = false, onMuteChange, onError,
   onViewRecorded, getFullscreenTarget, theater, onToggleTheater,
 }: Props) {
   const player = useRef<HTMLDivElement>(null);
@@ -63,6 +65,9 @@ export default function VideoPlayer({
   const [hasCaptions, setHasCaptions] = useState(false);
   const [captionsOn, setCaptionsOn] = useState(false);
   usePlaybackView(video, postId, onViewRecorded);
+  const originalURL = mediaUrl(url);
+  const { qualities, quality, activeHeight, changeQuality, deferPlay, fallBackToOriginal } =
+    useHlsPlayback(video, streamURL, originalURL);
 
   useEffect(() => {
     const media = video.current;
@@ -108,7 +113,7 @@ export default function VideoPlayer({
 
   async function togglePlayback() {
     const media = video.current;
-    if (!media) return;
+    if (!media || deferPlay()) return;
     if (!media.paused) {
       media.pause();
       return;
@@ -257,7 +262,7 @@ export default function VideoPlayer({
       tabIndex={short ? undefined : 0} role={short ? undefined : "group"} aria-label={short ? undefined : "Video player"}
       data-controls={controlsVisible || !playing || buffering} onKeyDown={handleKeyDown}
       onPointerMove={short ? undefined : showControls} onPointerDown={short ? undefined : showControls}>
-      <video ref={video} src={mediaUrl(url)}
+      <video ref={video} src={streamURL ? undefined : originalURL}
         muted={muted} loop={short} autoPlay={short} playsInline preload={short ? "auto" : "metadata"}
         disablePictureInPicture disableRemotePlayback onContextMenu={(event) => event.preventDefault()}
         onClick={handleVideoClick}
@@ -282,7 +287,13 @@ export default function VideoPlayer({
         onProgress={(event) => updateBuffered(event.currentTarget)}
         onRateChange={(event) => setSpeed(event.currentTarget.playbackRate)}
         onVolumeChange={(event) => updateVolume(event.currentTarget)}
-        onError={() => { setPlaying(false); setBuffering(false); setFailed(true); onError?.(); }}
+        onError={() => {
+          if (fallBackToOriginal()) return;
+          setPlaying(false);
+          setBuffering(false);
+          setFailed(true);
+          onError?.();
+        }}
       />
       {showPoster && <ImageWithFallback className="media-poster" src={poster && stillThumbnailUrl(poster)} name={title} />}
       {short && !ready && <><ShortStageSkeleton /><span role="status" className="sr-only">Loading video</span></>}
@@ -318,6 +329,13 @@ export default function VideoPlayer({
           <span className="media-time">{formatTime(time)} / {formatTime(duration)}</span>
           <div className="media-options">
             {hasCaptions && <button type="button" aria-label="Captions" aria-pressed={captionsOn} title="Captions (C)" onClick={toggleCaptions}><Captions size={20} /></button>}
+            {qualities.length > 0 && (
+              <select className="media-speed" aria-label="Video quality" title="Video quality" value={quality}
+                onChange={(event) => changeQuality(Number(event.currentTarget.value))}>
+                <option value={-1}>{activeHeight ? "Auto (" + activeHeight + "p)" : "Auto quality"}</option>
+                {qualities.map(({ index, height }) => <option key={index} value={index}>{height}p</option>)}
+              </select>
+            )}
             <select className="media-speed" aria-label="Playback speed" title="Playback speed" value={speed} onChange={(event) => changeSpeed(Number(event.currentTarget.value))}>
               {playbackSpeeds.map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
             </select>

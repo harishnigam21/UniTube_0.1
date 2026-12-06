@@ -85,6 +85,7 @@ export const getPost = async (req: Request, res: Response) => {
           category: 1,
           tags: 1,
           videoURL: 1,
+          streamURL: 1,
           likes: 1,
           views: 1,
           description: 1,

@@ -66,6 +66,7 @@ export type ChannelDetail = Omit<ChannelSummary, "posts"> & {
 
 export interface VideoDetail extends VideoSummary {
   videoURL: string;
+  streamURL?: string;
   description: string;
   likes: number;
   isliked: boolean;

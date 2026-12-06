@@ -47,6 +47,7 @@ const postSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    streamURL: String,
     likes: {
       type: Number,
       default: 0,
