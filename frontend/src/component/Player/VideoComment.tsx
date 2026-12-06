@@ -5,30 +5,41 @@ import Comment from "../common/Comment";
 import PostComment from "../common/PostComment";
 import { setSelectedItemComment } from "../../store/Slices/videoSlice";
 import PageSkeleton from "../other/PageSkeleton";
+import type { CommentData } from "@/types";
 import useApi from "../../hooks/Api";
 
 interface Props {
   postid: string;
   handleNewMessage: (message: string) => void;
   short?: boolean;
+  initialComments?: CommentData[] | null;
 }
 
-export default function VideoComment({ postid, handleNewMessage, short }: Props) {
-  const { data, error, loading, sendRequest } = useApi();
+export default function VideoComment({ postid, handleNewMessage, short, initialComments }: Props) {
+  const { error, sendRequest } = useApi();
   const [, setToggleReply] = useState(false);
-  const comments = useAppSelector((store) => store.videos.selectedItemComment);
+  const [ready, setReady] = useState(false);
+  const storeComments = useAppSelector((store) => store.videos.selectedItemComment);
   const dispatch = useAppDispatch();
 
   useEffect(() => {
+    if (initialComments) {
+      dispatch(setSelectedItemComment({ selectedItemComment: initialComments }));
+      setReady(true);
+      return;
+    }
     let active = true;
     sendRequest(`comment/${postid}`, "GET", null, {}, !short).then((result) => {
-      if (active && result.success) dispatch(setSelectedItemComment({ selectedItemComment: result.data.data }));
+      if (active && result.success) {
+        dispatch(setSelectedItemComment({ selectedItemComment: result.data.data }));
+        setReady(true);
+      }
     });
     return () => { active = false; };
-  }, [postid, dispatch, sendRequest, short]);
+  }, [postid, dispatch, sendRequest, short, initialComments]);
 
   if (error) return <p className="feed-empty" role="alert">{error}</p>;
-  if (loading || data === null) {
+  if (!ready && !initialComments) {
     if (!short) return <PageSkeleton layout="comments" label="Loading comments" />;
     return <div className="shorts-comments-content">
       <div className="shorts-comment-list"><PageSkeleton layout="comments" label="Loading comments" /></div>
@@ -38,6 +49,7 @@ export default function VideoComment({ postid, handleNewMessage, short }: Props)
     </div>;
   }
 
+  const comments = ready ? storeComments : (initialComments ?? []);
   const composer = <PostComment
     postid={postid}
     submitText="Comment"

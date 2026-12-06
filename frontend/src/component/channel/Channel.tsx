@@ -1,10 +1,11 @@
+"use client";
+
 import { mediaUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
 import type { ChannelDetail, ChannelTab, VideoFeed } from "@/types";
 import { useEffect } from "react";
 import { useState } from "react";
 import { useAppSelector as useSelector, useAppDispatch as useDispatch } from "@/store/hooks";
-import { useParams } from "next/navigation";
 import { useNavigate, usePageContext } from "@/navigation";
 import {
   appendChannelPosts,
@@ -14,11 +15,10 @@ import {
 import Video from "../repetative/Video";
 import useApi from "../../hooks/Api";
 import Loading from "../other/Loading";
-import PageSkeleton from "../other/PageSkeleton";
 import Shorts from "../repetative/Shorts";
 
-export default function Channel() {
-  const { error, loading, sendRequest } = useApi();
+export default function Channel({ initialChannel }: { initialChannel: ChannelDetail }) {
+  const { loading, sendRequest } = useApi();
   const { loading: loadingMore, sendRequest: requestMore } = useApi(); //custom hook, using loading to manage loading between api calls and sendRequest function to make api call
   const { setSidebarToggle, handleNewMessage } = usePageContext(); //taking props that is provided to outlet
   const [fieldSelected, setFieldSelected] = useState<"home" | ChannelTab>("home"); // State that will be used to take key of post type and perform hover animation or any other
@@ -27,25 +27,15 @@ export default function Channel() {
   const fieldListed = ["home", ...postTabs] as const;
   //state that manages description toggle
   const [showDescription, setShowDescription] = useState(false);
-  const { handler: routeHandler } = useParams<{ handler: string }>();
-  const handler = routeHandler.replace(/^%40/i, "@");
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  //getting selected channel data from redux store
-  const selectedChannel = useSelector((store) => store.channels.selectedItems);
-  //Fetch Channel data from backend and successful response data will be stored in redux store at channel slice
+  const [hydrated, setHydrated] = useState(false);
+  const storedChannel = useSelector((store) => store.channels.selectedItems);
+  const selectedChannel = hydrated && storedChannel?._id === initialChannel._id ? storedChannel : initialChannel;
   useEffect(() => {
-    let active = true;
-    setFieldSelected("home");
-    setShowDescription(false);
-    dispatch(setSelectedChannel({ items: null }));
-    sendRequest<{ data: ChannelDetail }>(`channel/${encodeURIComponent(handler)}`, "GET").then((result) => {
-      if (active && result.success) {
-        dispatch(setSelectedChannel({ items: result.data.data }));
-      }
-    });
-    return () => { active = false; };
-  }, [dispatch, handler, sendRequest]);
+    dispatch(setSelectedChannel({ items: initialChannel }));
+    setHydrated(true);
+  }, [dispatch, initialChannel]);
   //Handle sidebar nature
   useEffect(() => {
     setSidebarToggle((prev) => ({ ...prev, type: "type2", status: false }));
@@ -84,9 +74,6 @@ export default function Channel() {
   const toCustomize = () => {
     if (selectedChannel) navigate("/studio/customization?channel=" + encodeURIComponent(selectedChannel._id));
   };
-  if (error && !selectedChannel) return <p className="feed-empty" role="alert">{error}</p>;
-  if (!selectedChannel || selectedChannel.channelHandler !== handler) return <PageSkeleton layout="channel" label="Loading channel" />;
-
   const tabs = fieldSelected === "home" ? postTabs.filter((tab) => selectedChannel[tab]?.posts.length) : [fieldSelected];
   const description = selectedChannel.description ?? "";
 

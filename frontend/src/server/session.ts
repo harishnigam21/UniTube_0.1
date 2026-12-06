@@ -1,26 +1,32 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { backendHost } from "@/config";
 import type { UserInfo } from "@/types";
+import { accessCookie, internalBackend, refreshCookie, validAccessToken } from "./authConfig";
 
-export const internalBackend = (process.env.BACKEND_INTERNAL_URL || backendHost).replace(/\/$/, "");
+export const getAccessToken = cache(async () => {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(accessCookie)?.value;
+  return validAccessToken(token, cookieStore.get(refreshCookie)?.value) ? token : undefined;
+});
 
-export const getServerSession = cache(async (): Promise<{ acTk: string; userInfo: UserInfo } | null> => {
-  const token = (await cookies()).get("jwt")?.value;
-  if (!token) return null;
+export const getServerSession = cache(async (): Promise<{ userInfo: UserInfo } | null> => {
+  const response = await serverRequest<{ userInfo: UserInfo }>("session");
+  return response.data;
+});
+
+export async function serverRequest<T>(path: string): Promise<{ data: T | null; status: number }> {
+  const token = await getAccessToken();
+  if (!token) return { data: null, status: 401 };
   try {
-    const result = await fetch(internalBackend + "/refresh", {
-      headers: { Cookie: "jwt=" + encodeURIComponent(token) },
+    const result = await fetch(internalBackend + "/" + path, {
+      headers: { Authorization: "Bearer " + token },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(8000),
     });
-    if (!result.ok) return null;
-    const session = await result.json();
-    if (typeof session.acTk !== "string" || !session.acTk || typeof session.userInfo?._id !== "string") return null;
-    return session;
+    return { data: result.ok ? await result.json() : null, status: result.status };
   } catch {
-    return null;
+    return { data: null, status: 503 };
   }
-});
+}

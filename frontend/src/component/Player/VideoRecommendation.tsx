@@ -9,23 +9,23 @@ import { selectRecommendations } from "@/store/Selectors/videoSelectors";
 import { useAppSelector } from "@/store/hooks";
 import type { VideoFeed, VideoSummary } from "@/types";
 
-export default function VideoRecommendation({ id, tags, theater }: { id: string; tags?: string[]; theater?: boolean }) {
+export default function VideoRecommendation({ id, tags, theater, initialRecommendations }: { id: string; tags?: string[]; theater?: boolean; initialRecommendations: VideoSummary[] | null }) {
   const recommendations = useAppSelector((state) => selectRecommendations(state, tags, id));
   const [fallback, setFallback] = useState<VideoSummary[]>([]);
   const { data, error, sendRequest } = useApi();
   const hasRecommendations = recommendations.length > 0;
 
   useEffect(() => {
-    if (hasRecommendations) return;
+    if (hasRecommendations || initialRecommendations) return;
     let active = true;
     sendRequest<VideoFeed>("posts?type=video&limit=6", "GET", null, {}, false).then((result) => {
       if (active && result.success) setFallback(result.data.data);
     });
     return () => { active = false; };
-  }, [hasRecommendations, sendRequest]);
+  }, [hasRecommendations, initialRecommendations, sendRequest]);
 
-  const items = hasRecommendations ? recommendations : fallback.filter((video) => video._id !== id);
-  if (!hasRecommendations && data === null && !error) {
+  const items = hasRecommendations ? recommendations : (initialRecommendations ?? fallback).filter((video) => video._id !== id);
+  if (!hasRecommendations && initialRecommendations === null && data === null && !error) {
     return <aside className="watch-recommendations" aria-label="Recommended videos">
       <h2>Up next</h2>
       {theater ? <div className="video-grid video-grid-wide" role="status" aria-label="Loading recommendations">

@@ -19,13 +19,12 @@ export default function Refresh() {
 
   async function refresh() {
     setError("");
-    const result = await sendRequest<{ acTk: string; userInfo: UserInfo }>("refresh", "GET", null, {}, false);
+    const result = await sendRequest<{ userInfo: UserInfo }>("refresh", "GET", null, {}, false);
     if (result.success) {
       dispatch(newUser({ userInfo: result.data.userInfo }));
       dispatch(changeLoginStatus({ status: true }));
       navigate(destination, { replace: true });
     } else if (result.status === 401 || result.status === 403) {
-      localStorage.removeItem("acTk");
       dispatch(changeLoginStatus({ status: false }));
       navigate("/login?next=" + encodeURIComponent(destination), { replace: true });
     } else {

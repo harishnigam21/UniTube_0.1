@@ -233,7 +233,6 @@ export default function App({ children }: { children: ReactNode }) {
       handleNewMessage(result.error ?? "Could not sign out.");
       return;
     }
-    window.localStorage.removeItem("acTk");
     dispatch(changeLoginStatus({ status: false }));
     window.location.replace("/login");
   }

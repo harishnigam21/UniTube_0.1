@@ -1,37 +1,21 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import useApi from "@/hooks/Api";
 import { useNavigate, usePageContext } from "@/navigation";
 import type { ChannelSummary } from "@/types";
 import useMediaUpload from "@/hooks/useMediaUpload";
 import UploadProgress from "@/component/common/UploadProgress";
 
-export default function Customization() {
+export default function Customization({ channels, channelId }: { channels: ChannelSummary[]; channelId?: string }) {
   const { sendRequest } = useApi();
   const { handleNewMessage } = usePageContext();
   const navigate = useNavigate();
-  const channelId = useSearchParams().get("channel");
-  const [channels, setChannels] = useState<ChannelSummary[]>([]);
-  const [selectedId, setSelectedId] = useState(channelId ?? "");
+  const [selectedId, setSelectedId] = useState(() =>
+    channels.find((channel) => channel._id === channelId)?._id ?? channels[0]?._id ?? "");
   const { progress, upload, clearProgress } = useMediaUpload();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    void sendRequest<{ data: ChannelSummary[] }>("my_channels").then((result) => {
-      if (!active) return;
-      if (!result.success) {
-        setMessage(result.error);
-        return;
-      }
-      setChannels(result.data.data);
-      setSelectedId((previous) => result.data.data.find((channel) => channel._id === previous)?._id ?? result.data.data[0]?._id ?? "");
-    });
-    return () => { active = false; };
-  }, [sendRequest]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

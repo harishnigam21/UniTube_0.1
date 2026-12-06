@@ -52,6 +52,12 @@ export const Register = async (req: Request, res: Response) => {
 export const ForgotPassword = (_req: Request, res: Response) =>
   res.status(501).json({ message: "Password reset is currently unavailable." });
 
+export const getSession = async (req: Request, res: Response) => {
+  const userInfo = await Users.findById(req.user.id).select(userFields).lean();
+  if (!userInfo) return res.status(401).json({ code: "SESSION_EXPIRED", message: "Sign in to continue." });
+  return res.json({ userInfo });
+};
+
 export const handleRefresh = async (req: Request, res: Response) => {
   res.set("Cache-Control", "no-store");
   const token: unknown = req.cookies?.[REFRESH_COOKIE];

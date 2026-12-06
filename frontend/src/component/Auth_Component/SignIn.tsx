@@ -30,14 +30,13 @@ export default function SignIn() {
       setStep("password");
       return;
     }
-    const result = await sendRequest<{ actk: string; user: UserInfo }>("login", "POST", { email: email.trim(), password }, {}, false);
+    const result = await sendRequest<{ user: UserInfo }>("login", "POST", { email: email.trim(), password }, {}, false);
     if (!result.success) {
       setError(result.status === 404 || result.status === 401
         ? "The email or password is incorrect."
         : result.status >= 500 ? "Sign-in is temporarily unavailable. Try again." : result.error);
       return;
     }
-    localStorage.setItem("acTk", JSON.stringify(result.data.actk));
     dispatch(newUser({ userInfo: result.data.user }));
     dispatch(changeLoginStatus({ status: true }));
     window.location.replace(destination);

@@ -1,5 +1,7 @@
 import express, { type RequestHandler } from "express";
-import { ForgotPassword, handleRefresh, LogIn, logOut, Register } from "../controllers/Auth.js";
+import { ForgotPassword, getSession, handleRefresh, LogIn, logOut, Register } from "../controllers/Auth.js";
+
+import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
 
 const router = express.Router();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -51,6 +53,7 @@ router.post("/register", validateRegistration, Register);
 router.post("/login", validateLogin, LogIn);
 router.post("/forgot_password", ForgotPassword);
 router.get("/refresh", handleRefresh);
+router.get("/session", jwtVerifier, getSession);
 router.route("/logout").post(logOut).get((_req, res) =>
   res.set("Allow", "POST").status(405).json({ message: "Use POST to sign out." }),
 );

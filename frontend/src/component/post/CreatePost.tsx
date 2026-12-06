@@ -1,3 +1,5 @@
+"use client";
+
 import useMediaUpload from "@/hooks/useMediaUpload";
 import UploadProgress from "@/component/common/UploadProgress";
 import { useEffect, useState, type FormEvent } from "react";
@@ -10,9 +12,7 @@ import useApi from "../../hooks/Api";
 import Loading from "../other/Loading";
 import StillImagePreview from "../other/StillImagePreview";
 import { ImageInitial } from "../common/ImageWithFallback";
-import PageSkeleton from "../other/PageSkeleton";
-import { useAppSelector as useSelector } from "@/store/hooks";
-export default function CreatePost() {
+export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
   const { setSidebarToggle, handleNewMessage } = usePageContext();
   const { loading: apiLoading, sendRequest } = useApi();
   const { progress, upload, clearProgress } = useMediaUpload();
@@ -32,20 +32,6 @@ export default function CreatePost() {
       setShowInfo({ status: false, message: "", color: "" });
     }, 4000);
   };
-  //state to store channel handler, will be fetch
-  const signedIn = useSelector((store) => store.user.loginStatus);
-  const [channel, setChannels] = useState<ChannelSummary[] | null>(null);
-  const [channelError, setChannelError] = useState(false);
-  useEffect(() => {
-    if (!signedIn) return;
-    let active = true;
-    sendRequest<{ data: ChannelSummary[] }>("my_channels", "GET").then((result) => {
-      if (!active) return;
-      if (result.success) setChannels(result.data.data);
-      else setChannelError(true);
-    });
-    return () => { active = false; };
-  }, [sendRequest, signedIn]);
   //Form fields
   const [postInfo, setPostInfo] = useState({
 
@@ -232,9 +218,6 @@ export default function CreatePost() {
     setDetail({ key: "", value: "" });
   }
 
-  if (!signedIn) return <section className="feed-empty"><h1>Sign in to upload</h1><Link href="/login" className="action-button">Sign in</Link></section>;
-  if (channelError) return <p className="feed-empty" role="alert">Unable to load your channels.</p>;
-  if (!channel) return <PageSkeleton layout="upload" label="Loading upload form" />;
   if (!channel.length) return <section className="feed-empty"><h1>Create a channel to upload videos</h1><Link className="action-button" href="/channel/create">Create channel</Link></section>;
 
   return (

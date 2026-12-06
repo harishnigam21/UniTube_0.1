@@ -28,7 +28,7 @@ function clipsFrom(feed: VideoFeed | null, initialId: string | null): Clip[] {
   return [...clips.values()];
 }
 
-export default function ShortsPlayer({ initialId, initialFeed }: { initialId: string | null; initialFeed: VideoFeed | null }) {
+export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: { initialId: string | null; initialFeed: VideoFeed | null; initialVideo: VideoDetail | null }) {
   const signedIn = useAppSelector((state) => state.user.loginStatus);
   const { setSidebarToggle } = usePageContext();
   const { sendRequest } = useApi();
@@ -150,7 +150,7 @@ export default function ShortsPlayer({ initialId, initialFeed }: { initialId: st
             {clips.map((clip) => <article className="shorts-slide" data-clip={clip.id} key={clip.id}>
               <div className="shorts-frame">
                 {clip.id === activeId
-                  ? <ActiveShort clip={clip} muted={muted} setMuted={setMuted} getFullscreenTarget={getFullscreenTarget} />
+                  ? <ActiveShort clip={clip} initialVideo={initialVideo?._id === clip.id ? initialVideo : null} muted={muted} setMuted={setMuted} getFullscreenTarget={getFullscreenTarget} />
                   : <div className="shorts-stage">
                     <ImageWithFallback className="shorts-stage-thumbnail" src={clip.summary?.thumbnail && stillThumbnailUrl(clip.summary.thumbnail)} name={clip.summary?.title} loading="lazy" />
                   </div>}
@@ -164,21 +164,23 @@ export default function ShortsPlayer({ initialId, initialFeed }: { initialId: st
   );
 }
 
-function ActiveShort({ clip, muted, setMuted, getFullscreenTarget }: {
+function ActiveShort({ clip, initialVideo, muted, setMuted, getFullscreenTarget }: {
   clip: Clip;
+  initialVideo: VideoDetail | null;
   muted: boolean;
   setMuted: (value: boolean) => void;
   getFullscreenTarget: () => HTMLDivElement | null;
 }) {
   const { handleNewMessage } = usePageContext();
   const { sendRequest } = useApi();
-  const [video, setVideo] = useState<VideoDetail | null>(null);
+  const [video, setVideo] = useState<VideoDetail | null>(initialVideo);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [showComments, setShowComments] = useState(false);
   const comments = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    if (initialVideo) return;
     let current = true;
     sendRequest<{ data: VideoDetail }>("post/" + encodeURIComponent(clip.id), "GET", null, {}, false).then((result) => {
       if (!current) return;
@@ -188,7 +190,7 @@ function ActiveShort({ clip, muted, setMuted, getFullscreenTarget }: {
       } else setError(result.error);
     });
     return () => { current = false; };
-  }, [attempt, clip.id, sendRequest]);
+  }, [attempt, clip.id, initialVideo, sendRequest]);
 
   useEffect(() => {
     if (showComments && !comments.current?.open) comments.current?.showModal();

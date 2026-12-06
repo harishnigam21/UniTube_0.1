@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { internalBackend } from "@/server/session";
+import { internalBackend } from "@/server/authConfig";
 
 const maxBytes = 8 * 1024 * 1024;
 const imageFile = /^[\w-][\w.-]*\.(?:avif|gif|jpe?g|png|webp)$/i;
