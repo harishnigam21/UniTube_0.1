@@ -541,3 +541,24 @@ body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5
   .shorts-comment-compose { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
   .shorts-actions-skeleton .skeleton-block, .shorts-actions-skeleton .skeleton-bar { background: #777a; }
 }
+.media-upload-progress { display: grid; gap: .45rem; width: 100%; }
+.media-upload-progress-caption { display: flex; justify-content: space-between; gap: .75rem; color: var(--shell-ink); font-size: var(--ui-label); font-weight: 650; }
+.media-upload-progress-caption > span:last-child { color: var(--shell-muted); font-variant-numeric: tabular-nums; }
+.media-upload-track { height: .4rem; overflow: hidden; border-radius: 999px; background: var(--shell-line); }
+.media-upload-fill { display: block; height: 100%; border-radius: inherit; background: var(--shell-accent); transition: width 180ms ease-out; }
+.media-upload-toast { position: fixed; z-index: 80; right: 1rem; bottom: 1rem; width: min(20rem, calc(100vw - 2rem)); padding: .8rem 1rem; border: 1px solid var(--shell-line); border-radius: 12px; background: var(--shell-panel); box-shadow: 0 10px 24px #0002; }
+@media (prefers-reduced-motion: reduce) {
+  .media-upload-fill { transition: none; }
+}
+
+.action-menu { position: relative; display: flex; color: var(--shell-ink); }
+.action-menu-trigger { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: 8px; font-size: 1rem; }
+.action-menu-trigger:hover, .action-menu-trigger[aria-expanded="true"], .action-menu-list button:hover { background: var(--shell-tint); }
+.action-menu-list { position: absolute; z-index: 5; bottom: 0; right: 100%; display: grid; min-width: 7rem; padding: .25rem; border: 1px solid var(--shell-line); border-radius: 10px; background: var(--shell-panel); box-shadow: 0 8px 20px #0002; }
+.action-menu[data-placement="below"] .action-menu-list { bottom: auto; top: calc(100% + .25rem); right: 0; }
+.action-menu-list button { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; border-radius: 6px; text-align: left; white-space: nowrap; }
+.edit-post-label { align-self: flex-start; margin-bottom: .35rem; background: var(--shell-panel); font-size: var(--ui-label); font-weight: 650; }
+.edit-post-field { min-width: 0; width: 100%; padding: .55rem .7rem; border: 1px solid var(--shell-line); border-radius: 8px; background: var(--shell-panel); color: var(--shell-ink); }
+.edit-post-field:focus-visible, .edit-post-thumbnail-picker:focus-within { outline: 2px solid var(--shell-focus); outline-offset: 2px; }
+.edit-post-thumbnail, .edit-post-thumbnail-picker { border: 1px solid var(--shell-line); border-radius: 10px; background: var(--shell-panel); }
+.edit-post-form input[name="tags"] { padding-inline-end: 2.5rem; }

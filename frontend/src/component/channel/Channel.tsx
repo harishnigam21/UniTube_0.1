@@ -82,7 +82,7 @@ export default function Channel() {
     }
   }
   const toCustomize = () => {
-    navigate("/studio/customization");
+    if (selectedChannel) navigate("/studio/customization?channel=" + encodeURIComponent(selectedChannel._id));
   };
   if (error && !selectedChannel) return <p className="feed-empty" role="alert">{error}</p>;
   if (!selectedChannel || selectedChannel.channelHandler !== handler) return <PageSkeleton layout="channel" label="Loading channel" />;

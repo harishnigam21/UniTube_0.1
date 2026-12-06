@@ -1,7 +1,7 @@
 import type { VideoSummary } from "@/types";
 import { stillThumbnailUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
-import { HiDotsVertical } from "react-icons/hi";
+import ActionMenu from "@/component/common/ActionMenu";
 import { millifyNum } from "../../utils/millify";
 import { Link } from "@/navigation";
 import { memo, useState } from "react";
@@ -15,9 +15,7 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
   const dispatch = useDispatch();
   const [showUpdate, setShowUpdate] = useState(false);
   const { loading, sendRequest } = useApi();
-  let selectedChannel;
-  selectedChannel = useSelector((store) => store.channels.selectedItems);
-  const [showOption, setShowOption] = useState(false);
+  const selectedChannel = useSelector((store) => store.channels.selectedItems);
   const login = useSelector((store) => store.user.loginStatus);
   const handleDelete = async () => {
     await sendRequest(`post/${srt._id}`, "DELETE").then((result) => {
@@ -26,7 +24,6 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
         dispatch(
           deleteSelectedChannelItem({ id: data.data.id, type: data.data.type }),
         );
-        setShowOption(false);
         handleNewMessage?.(data?.message);
       }
     });
@@ -34,7 +31,6 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
   return showUpdate ? (
     <UpdatePost
       setShowUpdate={setShowUpdate}
-      setShowOption={setShowOption}
       handleNewMessage={handleNewMessage}
       vid={srt}
     />
@@ -59,42 +55,14 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
             <span>{millifyNum(srt.views)} views</span>
           </small>
         </div>
-        <div className="relative icon grow flex justify-end">
-          <HiDotsVertical
-            className="text-xl"
-            onClick={() => setShowOption((prev) => !prev)}
-          />
-          {showOption &&
-            login &&
-            type == "channel" &&
-            selectedChannel &&
-            selectedChannel.isOwner && (
-              <div
-                className="absolute flex flex-col bottom-0 right-6 bg-bgprimary text-text rounded-md border w-fit overflow-hidden z-50"
-                onMouseLeave={() => setShowOption(false)}
-              >
-                <div
-                  className="py-2 px-4 flex flex-nowrap items-center gap-2 icon"
-                  onClick={() => setShowUpdate(true)}
-                >
-                  <div className="icon flex items-center">
-                    <MdOutlineModeEdit className="text-xl" />
-                  </div>
-                  <span>Edit</span>
-                </div>
-                <p className="border-txlight/10 border-b w-full scale-x-200"></p>
-                <div
-                  className="py-2 px-4 flex flex-nowrap items-center gap-2 icon"
-                  onClick={handleDelete}
-                >
-                  <div className="icon flex items-center">
-                    <MdOutlineDeleteOutline className="text-xl" />
-                  </div>
-                  <span>Delete</span>
-                </div>
-              </div>
-            )}
-        </div>
+        {login && type === "channel" && selectedChannel?.isOwner && (
+          <div className="ml-auto">
+            <ActionMenu label="Post actions" actions={[
+              { label: "Edit", icon: <MdOutlineModeEdit />, onClick: () => setShowUpdate(true) },
+              { label: "Delete", icon: <MdOutlineDeleteOutline />, onClick: handleDelete },
+            ]} />
+          </div>
+        )}
       </article>
 
       {loading && (

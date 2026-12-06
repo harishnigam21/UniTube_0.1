@@ -9,6 +9,9 @@ const userSlice = createSlice({
     newUser: (state, action: PayloadAction<{ userInfo: UserInfo }>) => {
       state.userInfo = action.payload.userInfo;
     },
+    updatePicture: (state, action: PayloadAction<string>) => {
+      state.userInfo.pic = action.payload;
+    },
     updateChannel: (state, action: PayloadAction<{ id: string }>) => {
       state.userInfo.channels.push(action.payload.id);
     },
@@ -22,5 +25,5 @@ const userSlice = createSlice({
   },
 });
 
-export const { newUser, updateChannel, deleteChannelID, changeLoginStatus } = userSlice.actions;
+export const { newUser, updatePicture, updateChannel, deleteChannelID, changeLoginStatus } = userSlice.actions;
 export default userSlice.reducer;

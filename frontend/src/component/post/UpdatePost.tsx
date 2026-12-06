@@ -1,30 +1,37 @@
+import useMediaUpload from "@/hooks/useMediaUpload";
+import UploadProgress from "@/component/common/UploadProgress";
 import Loading from "../other/Loading";
 import StillImagePreview from "../other/StillImagePreview";
 import ImageWithFallback from "../common/ImageWithFallback";
 import { stillThumbnailUrl } from "@/config";
 import type { VideoSummary } from "@/types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IoCloudUpload, IoEnterSharp } from "react-icons/io5";
 import { MdDelete } from "react-icons/md";
 import { ImCross } from "react-icons/im";
 import { usePageContext } from "@/navigation";
 import useApi from "../../hooks/Api";
+import { useOutsideClick } from "@/hooks/useOutsideClick";
 import { useAppDispatch as useDispatch } from "@/store/hooks";
 import { updateSelectedChannelItem } from "../../store/Slices/channelSlice";
 export default function UpdatePost({
   setShowUpdate,
   vid,
-  setShowOption,
   handleNewMessage,
 }: {
   setShowUpdate: (value: boolean) => void;
   vid: VideoSummary;
-  setShowOption: (value: boolean) => void;
   handleNewMessage?: (message: string) => void;
 }) {
   const dispatch = useDispatch();
   const { setSidebarToggle } = usePageContext();
-  const { loading, sendRequest } = useApi();
+  const { loading: apiLoading, sendRequest } = useApi();
+  const { progress, upload, clearProgress } = useMediaUpload();
+  const [uploading, setUploading] = useState(false);
+  const loading = apiLoading || uploading;
+  const formRef = useRef<HTMLFormElement>(null);
+  const closeEditor = () => setShowUpdate(false);
+  useOutsideClick({ container: formRef, enabled: !loading, onOutside: closeEditor });
   const [showInfo, setShowInfo] = useState({
     status: false,
     message: "",
@@ -99,6 +106,7 @@ export default function UpdatePost({
 
     return true; // Passed validation
   };
+  useEffect(() => { formRef.current?.focus({ preventScroll: true }); }, []);
   //switch sidebar nature
   useEffect(() => {
     setSidebarToggle((prev) => ({ ...prev, type: "type2", status: false }));
@@ -107,47 +115,46 @@ export default function UpdatePost({
   // only sending field which are changed****
   const handleSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
-    // Only proceed if validateData returns TRUE
-    if (!validateData()) {
-      return; // Stop the function here
-    }
-    console.log("validation completed..");
-    const data = new FormData();
-    fields.forEach((field) => {
-      const currentValue = postInfo[field];
-      const originalValue = vid[field];
-      const isChanged =
-        field === "details" || field === "tags"
-          ? JSON.stringify(currentValue) !== JSON.stringify(originalValue)
-          : currentValue !== originalValue;
-      if (isChanged) {
-        // Special handling for specific types
-        if (field === "details") {
-          data.append(field, JSON.stringify(currentValue));
-        } else if (field === "tags" && Array.isArray(currentValue)) {
-          // If your backend expects a comma-separated string from FormData
-          data.append(field, currentValue.join(","));
+    if (loading || !validateData()) return;
+    setUploading(true);
+    try {
+      const data: Record<string, unknown> = {};
+      for (const field of fields) {
+        const value = postInfo[field];
+        if (JSON.stringify(value) === JSON.stringify(vid[field])) continue;
+        if (field === "thumbnail") {
+          if (value instanceof File) {
+            const { thumbnail } = await upload(sendRequest, [["thumbnail", value]], { postType: vid.type });
+            data.thumbnail = thumbnail;
+          }
         } else {
-          data.append(field, currentValue instanceof File ? currentValue : String(currentValue ?? ""));
+          data[field] = Array.isArray(value) ? value.join(",") : value;
         }
       }
-    });
-    await sendRequest(`post/${vid._id}`, "PATCH", data)
-      .then((result) => {
-        const data = result?.data;
-        showInfoFunc(result.success ? "green" : "red", data?.message ?? result.error);
-        if (result && result.success) {
-          setShowUpdate(false);
-          dispatch(updateSelectedChannelItem({ data: data.data }));
-          setShowOption(false);
-          handleNewMessage?.(data?.message);
-        }
-      });
+      const result = await sendRequest(`post/${vid._id}`, "PATCH", data);
+      if (!result.success) {
+        showInfoFunc("red", result.error);
+        return;
+      }
+      setShowUpdate(false);
+      dispatch(updateSelectedChannelItem({ data: result.data.data }));
+      handleNewMessage?.(result.data.message);
+    } catch (error) {
+      showInfoFunc("red", error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      clearProgress();
+      setUploading(false);
+    }
   };
 
   return (
     <section className="edit-post-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-post-heading">
       <form
+        ref={formRef}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !loading) closeEditor();
+        }}
         onSubmit={handleSubmit}
         className="workspace-panel edit-post-form"
       >
@@ -161,7 +168,7 @@ export default function UpdatePost({
               <label
                 htmlFor="category"
                 id="categoryLabel"
-                className="bg-bgprimary ml-4 z-2 w-fit self-start after:ml-1"
+                className="edit-post-label"
               >
                 Category
               </label>
@@ -170,7 +177,7 @@ export default function UpdatePost({
                 name="category"
                 id="category"
                 value={postInfo.category}
-                className="border border-border rounded-md p-2 -mt-3 w-full"
+                className="edit-post-field"
                 placeholder=""
                 onChange={(e) =>
                   setPostInfo((prev) => ({
@@ -185,7 +192,7 @@ export default function UpdatePost({
               <label
                 htmlFor="tags"
                 id="tagsLabel"
-                className="bg-bgprimary ml-4 z-2 w-fit self-start after:ml-1"
+                className="edit-post-label"
               >
                 Tag
               </label>
@@ -195,12 +202,14 @@ export default function UpdatePost({
                   name="tags"
                   id="tags"
                   value={tag}
-                  className="border border-border rounded-md p-2 -mt-3 w-full"
+                  className="edit-post-field"
                   placeholder="..."
                   onChange={(e) => setTag(e.target.value)}
                 />
-                <div
-                  className="absolute right-2 icon self-center mb-2.5"
+                <button
+                  type="button"
+                  aria-label="Add tag"
+                  className="absolute right-2 icon self-center"
                   onClick={() => {
                     if (tag.length > 2 && !postInfo.tags.includes(tag)) {
                       setPostInfo((prev) => ({
@@ -216,8 +225,8 @@ export default function UpdatePost({
                     }
                   }}
                 >
-                  <IoEnterSharp className="text-3xl text-blue-500" />
-                </div>
+                  <IoEnterSharp className="text-xl" aria-hidden="true" />
+                </button>
               </div>
               <div className="flex gap-2 flex-wrap pt-2 w-full">
                 {postInfo.tags &&
@@ -249,23 +258,24 @@ export default function UpdatePost({
             <article className="whitespace-nowrap flex flex-col items-center w-full">
               <p
                 id="detailLabel"
-                className="bg-bgprimary ml-4 z-2 w-fit self-start after:ml-1"
+                className="edit-post-label"
               >
                 Details
               </p>
-              <div className="w-full rounded-md pt-3 border border-border -mt-3 flex flex-nowrap">
+              <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                 <input
                   type="text"
                   name="detailkey"
                   id="detailkey"
                   value={detail.key}
-                  className="border border-border rounded-md p-2 w-full h-fit -mt-3"
-                  placeholder="key"
+                  className="edit-post-field"
+                  aria-label="Detail key"
+                  placeholder="Key"
                   onChange={(e) =>
                     setDetail((prev) => ({ ...prev, key: e.target.value }))
                   }
                 />
-                <strong className="align-middle -translate-y-1 scale-y-200">
+                <strong className="text-txlight">
                   :
                 </strong>
                 <input
@@ -273,8 +283,9 @@ export default function UpdatePost({
                   name="detailvalue"
                   id="detailvalue"
                   value={detail.value}
-                  className="border border-border rounded-md p-2 w-full h-fit -mt-3"
-                  placeholder="value"
+                  className="edit-post-field"
+                  aria-label="Detail value"
+                  placeholder="Value"
                   onChange={(e) =>
                     setDetail((prev) => ({ ...prev, value: e.target.value }))
                   }
@@ -336,7 +347,7 @@ export default function UpdatePost({
           {/* thumbnail */}
           <article className="relative flex gap-2 items-center justify-center">
             <div
-              className="relative border border-border w-full h-full min-h-50 rounded-md overflow-hidden bg-bgprimary"
+              className="edit-post-thumbnail relative w-full h-full min-h-50 overflow-hidden"
             >
               {typeof preview.thumbnail !== "string" ? <StillImagePreview file={preview.thumbnail} name={vid.title} />
                 : <ImageWithFallback src={preview.thumbnail && stillThumbnailUrl(preview.thumbnail)} name={vid.title} className="still-image-preview" alt="Thumbnail preview" />}
@@ -351,19 +362,17 @@ export default function UpdatePost({
                 }}
               />
             </div>
-            <div className="absolute bg-bgprimary border border-border min-w-fit p-2 rounded-xl overflow-hidden">
+            <div className="edit-post-thumbnail-picker absolute min-w-fit overflow-hidden">
               <label
                 htmlFor="postThumbnail"
                 id="postThumbnailLabel"
-                className="bg-bgprimary ml-4 z-2 w-min self-start after:ml-1 flex items-center icon"
+                className="flex items-center gap-2 px-3 py-2 cursor-pointer"
               >
                 Thumbnail
-                <div className="flex items-center px-2">
-                  <IoCloudUpload className="text-4xl mt-1" />
-                </div>
+                <IoCloudUpload className="text-xl" aria-hidden="true" />
               </label>
               <input
-                className="hidden"
+                className="sr-only"
                 type="file"
                 name="postThumbnail"
                 id="postThumbnail"
@@ -389,7 +398,7 @@ export default function UpdatePost({
           <label
             htmlFor="pdescription"
             id="pdescriptionLabel"
-            className="bg-bgprimary ml-4 z-2 w-fit self-start after:ml-1"
+            className="edit-post-label"
           >
             Post Description
           </label>
@@ -397,7 +406,7 @@ export default function UpdatePost({
             name="pdescription"
             id="pdescription"
             value={postInfo.description}
-            className="border border-border rounded-md p-2 -mt-3 w-full"
+            className="edit-post-field"
             placeholder="...."
             onChange={(e) =>
               setPostInfo((prev) => ({ ...prev, description: e.target.value }))
@@ -406,26 +415,26 @@ export default function UpdatePost({
         </article>
         {/*backend information handler */}
         {showInfo.status && (
-          <p className={`text-center font-bold text-${showInfo.color}-500`}>
+          <p className="form-error" role="alert">
             {showInfo.message}
           </p>
         )}
-        {/* submit& cancel button */}
+        <UploadProgress percent={progress} label="Thumbnail" completionLabel="Saving post" />
         <div className="flex self-center gap-4">
           <button
+            type="button"
             className="solid-secondary"
-            onClick={() => {
-              setShowUpdate(false);
-              setShowOption(false);
-            }}
+            disabled={loading}
+            onClick={closeEditor}
           >
             Cancel
           </button>
           <button
             type="submit"
+            disabled={loading}
             className="solid-primary"
           >
-            <p>Update</p>
+            {progress !== null && progress < 100 ? "Uploading" : loading ? "Saving" : "Update post"}
             {loading && (
               <Loading small />
             )}

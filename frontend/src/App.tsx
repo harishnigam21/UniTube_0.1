@@ -1,5 +1,8 @@
 "use client";
 
+import useMediaUpload from "@/hooks/useMediaUpload";
+import UploadProgress from "@/component/common/UploadProgress";
+
 import Link from "next/link";
 import Brand from "@/component/common/Brand";
 import CategoryBar from "@/component/common/CategoryBar";
@@ -26,7 +29,7 @@ import {
 } from "react";
 import { PageContext, type ScreenSize, type SidebarState } from "./navigation";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
-import { changeLoginStatus } from "./store/Slices/userSlice";
+import { changeLoginStatus, updatePicture } from "./store/Slices/userSlice";
 import useApi from "./hooks/Api";
 import { useOutsideClick } from "./hooks/useOutsideClick";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
@@ -47,6 +50,8 @@ export default function App({ children }: { children: ReactNode }) {
   const router = useRouter();
   const params = useSearchParams();
   const { sendRequest } = useApi();
+  const { progress, upload, clearProgress } = useMediaUpload();
+  const [uploadingPicture, setUploadingPicture] = useState(false);
   const dispatch = useAppDispatch();
   const signedIn = useAppSelector((state) => state.user.loginStatus);
   const user = useAppSelector((state) => state.user.userInfo);
@@ -204,6 +209,24 @@ export default function App({ children }: { children: ReactNode }) {
     router.push(value ? "/?q=" + encodeURIComponent(value) : "/");
   }
 
+  async function changePicture(file: File) {
+    if (uploadingPicture) return;
+    handleNewMessage("");
+    setUploadingPicture(true);
+    try {
+      const { pic } = await upload(sendRequest, [["pic", file]]);
+      const result = await sendRequest<{ pic: string }>("profile/picture", "PATCH", { pic });
+      if (!result.success) throw new Error(result.error);
+      dispatch(updatePicture(result.data.pic));
+      handleNewMessage("Profile picture updated.");
+    } catch (error) {
+      handleNewMessage(error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      clearProgress();
+      setUploadingPicture(false);
+    }
+  }
+
   async function signOut() {
     const result = await sendRequest("logout", "POST", null, {}, false);
     if (!result.success && result.status !== 401) {
@@ -317,6 +340,15 @@ export default function App({ children }: { children: ReactNode }) {
                 <div>
                   <Link href="/channel/view">My channels</Link>
                   <Link href="/channel/create">Create channel</Link>
+                  <label>
+                    Profile picture
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploadingPicture}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file) void changePicture(file);
+                      }} />
+                  </label>
                   <button onClick={signOut}>Sign out</button>
                 </div>
               </details>
@@ -384,7 +416,12 @@ export default function App({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      {message && (
+      {progress !== null && (
+        <aside className="media-upload-toast" aria-label="Profile picture upload">
+          <UploadProgress percent={progress} label="Profile picture" completionLabel="Saving profile picture" />
+        </aside>
+      )}
+      {message && progress === null && (
         <p className="app-toast" role="status">
           {message}
         </p>

@@ -1,3 +1,5 @@
+import useMediaUpload from "@/hooks/useMediaUpload";
+import UploadProgress from "@/component/common/UploadProgress";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { backendHost } from "@/config";
@@ -12,7 +14,10 @@ import PageSkeleton from "../other/PageSkeleton";
 import { useAppSelector as useSelector } from "@/store/hooks";
 export default function CreatePost() {
   const { setSidebarToggle, handleNewMessage } = usePageContext();
-  const { loading, sendRequest } = useApi(); //custom hook, using loading to manage loading between api calls and sendRequest function to make api call
+  const { loading: apiLoading, sendRequest } = useApi();
+  const { progress, upload, clearProgress } = useMediaUpload();
+  const [uploading, setUploading] = useState(false);
+  const loading = apiLoading || uploading; //custom hook, using loading to manage loading between api calls and sendRequest function to make api call
   const navigate = useNavigate();
   //store message to show user
   const [showInfo, setShowInfo] = useState({
@@ -180,27 +185,32 @@ export default function CreatePost() {
     if (loading || pendingJob || !validateData() || !postInfo.channel_id) return;
     const handler = channel?.find((item) => item._id === postInfo.channel_id)?.channelHandler;
     const destination = handler ? "/channel/" + encodeURIComponent(handler) : "/";
-    const data = new FormData();
-    data.append("channel_id", postInfo.channel_id);
-    data.append("title", postInfo.title);
-    data.append("type", postInfo.type);
-    data.append("category", postInfo.category);
-    data.append("tags", postInfo.tags.join(","));
-    data.append("thumbnail", postInfo.thumbnail);
-    data.append("videoURL", postInfo.videoURL);
-    data.append("description", postInfo.description);
-    data.append("details", JSON.stringify(postInfo.details));
-    const result = await sendRequest<{ message: string; jobId?: string; ticket?: string }>("create_post", "POST", data, {}, false);
-    if (!result.success) {
-      showInfoFunc("red", result.error);
-      return;
-    }
-    if (result.data.jobId && result.data.ticket) {
-      setJobState("queued");
-      setPendingJob({ id: result.data.jobId, ticket: result.data.ticket, destination });
-    } else {
-      handleNewMessage(result.data.message);
-      navigate(destination, { replace: true });
+    setUploading(true);
+    try {
+      if (!(postInfo.thumbnail instanceof File) || !(postInfo.videoURL instanceof File)) return;
+      const options = { channelId: postInfo.channel_id, postType: postInfo.type };
+      const { thumbnail, videoURL } = await upload(sendRequest, [
+        ["thumbnail", postInfo.thumbnail],
+        ["videoURL", postInfo.videoURL],
+      ], options);
+      const data = { ...postInfo, thumbnail, videoURL, tags: postInfo.tags.join(",") };
+      const result = await sendRequest<{ message: string; jobId?: string; ticket?: string }>("create_post", "POST", data, {}, false);
+      if (!result.success) {
+        showInfoFunc("red", result.error);
+        return;
+      }
+      if (result.data.jobId && result.data.ticket) {
+        setJobState("queued");
+        setPendingJob({ id: result.data.jobId, ticket: result.data.ticket, destination });
+      } else {
+        handleNewMessage(result.data.message);
+        navigate(destination, { replace: true });
+      }
+    } catch (error) {
+      showInfoFunc("red", error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      clearProgress();
+      setUploading(false);
     }
   }
   function addTag() {
@@ -289,12 +299,13 @@ export default function CreatePost() {
         </section>
 
         <footer className="workspace-panel upload-actions">
+          <UploadProgress percent={progress} label="Post media" completionLabel="Publishing post" />
           <div>
             {pendingJob && <p role="status">{jobState === "processing" ? "Processing video…" : "Video queued for processing…"}</p>}
             {showInfo.status && <p className="form-error" role="alert">{showInfo.message}</p>}
           </div>
           <Link href="/" className="solid-secondary">Cancel</Link>
-          <button type="submit" className="solid-primary" disabled={loading || Boolean(pendingJob)}>{(pendingJob || loading) && <Loading small />}{pendingJob ? "Processing…" : loading ? "Uploading…" : "Publish post"}</button>
+          <button type="submit" className="solid-primary" disabled={loading || Boolean(pendingJob)}>{(pendingJob || loading) && <Loading small />}{pendingJob ? "Processing video" : progress === 100 ? "Publishing" : loading ? "Uploading" : "Publish post"}</button>
         </footer>
       </form>
     </section>

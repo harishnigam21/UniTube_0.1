@@ -4,7 +4,7 @@ import { getDaysBetween } from "../../utils/getDate";
 import { FaChevronDown } from "react-icons/fa";
 import PostComment from "./PostComment";
 import { useAppDispatch as useDispatch } from "@/store/hooks";
-import { HiOutlineDotsVertical } from "react-icons/hi";
+import ActionMenu from "./ActionMenu";
 import { MdOutlineDeleteOutline, MdOutlineModeEdit } from "react-icons/md";
 import { FiFlag } from "react-icons/fi";
 import {
@@ -24,8 +24,6 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
   const [toggleReply, setToggleReply] = useState(false);
   //state that manage toggle for replies of their children comments
   const [toggleReplies, setToggleReplies] = useState(false);
-  //state that manage comment option to show or not, options like edit and delete
-  const [commentOption, seCommentOption] = useState(false);
   //State that manage update section when user tries to update comment
   const [showUpdateSection, setShowUpdateSection] = useState(false);
   //state to keep track of updated text while updating
@@ -130,54 +128,12 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
               {getDaysBetween(comm.postedAt)}
             </span>
           </div>
-          <div className="relative flex flex-col">
-            <div
-              className="flex items-center icon"
-              onClick={() => seCommentOption((prev) => !prev)}
-            >
-              <HiOutlineDotsVertical className="text-base" />
-            </div>
-            {commentOption && (
-              <div
-                className="flex flex-col justify-center absolute min-w-fit py-2 px-6 bg-border mt-6 right-0 rounded-md overflow-hidden"
-                onMouseLeave={() => seCommentOption(false)}
-              >
-                {comm.isOwner ? (
-                  <>
-                    <div
-                      className="pb-2 flex flex-nowrap items-center gap-2 icon"
-                      onClick={() => setShowUpdateSection(true)}
-                    >
-                      <div className="icon flex items-center">
-                        <MdOutlineModeEdit className="text-base" />
-                      </div>
-                      <span>Edit</span>
-                    </div>
-                    <p className="border-txlight/10 border-b w-full scale-x-200"></p>
-                    <div
-                      className="pt-2 flex flex-nowrap items-center gap-2 icon"
-                      onClick={handleDelete}
-                    >
-                      <div className="icon flex items-center">
-                        <MdOutlineDeleteOutline className="text-base" />
-                      </div>
-                      <span>Delete</span>
-                    </div>
-                  </>
-                ) : (
-                  <div
-                    className="pt-2 flex flex-nowrap items-center gap-2 icon"
-                    onClick={handleReport}
-                  >
-                    <div className="icon flex items-center">
-                      <FiFlag className="text-base" />
-                    </div>
-                    <span className="mb-1.5">Report</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <ActionMenu label="Comment actions" placement="below" actions={comm.isOwner ? [
+            { label: "Edit", icon: <MdOutlineModeEdit />, onClick: () => setShowUpdateSection(true) },
+            { label: "Delete", icon: <MdOutlineDeleteOutline />, onClick: handleDelete },
+          ] : [
+            { label: "Report", icon: <FiFlag />, onClick: handleReport },
+          ]} />
         </div>
         <p className="comment-text">{comm.commentText}</p>
         <div className="flex flex-wrap items-center gap-4 text-sm">

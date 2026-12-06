@@ -1,3 +1,5 @@
+import useMediaUpload from "@/hooks/useMediaUpload";
+import UploadProgress from "@/component/common/UploadProgress";
 import Loading from "@/component/other/Loading";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -11,7 +13,10 @@ export default function CreateChannel() {
   const { setSidebarToggle, handleNewMessage } = usePageContext(); //taking props that is provided to outlet
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { loading, sendRequest } = useApi(); //custom hook, using loading to manage loading between api calls and sendRequest function to make api call
+  const { loading: apiLoading, sendRequest } = useApi();
+  const { progress, upload, clearProgress } = useMediaUpload();
+  const [uploading, setUploading] = useState(false);
+  const loading = apiLoading || uploading; //custom hook, using loading to manage loading between api calls and sendRequest function to make api call
   const { loading: HandlerLoading, sendRequest: HandlerRequest } = useApi();
   //store message to show user
   const [showInfo, setShowInfo] = useState({
@@ -82,31 +87,30 @@ export default function CreateChannel() {
   //form submission after all field validation completes, on success response adding channel at reduc channel slice items and also update channel array at user Slice and setting state to their initial state.
   const handleSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
-    // Only proceed if validateData returns TRUE
-    if (!validateData()) {
-      return; // Stop the function here
+    if (loading || !validateData() || !(channelPicture instanceof File)) return;
+    setUploading(true);
+    try {
+      const { channelPicture: picture } = await upload(sendRequest, [["channelPicture", channelPicture]]);
+      const result = await sendRequest("create_channel", "POST", { channelName, channelHandler, channelPicture: picture }, {}, false);
+      const data = result?.data;
+      showInfoFunc(result.success ? "green" : "red", data?.message ?? result.error);
+      if (result && result.success) {
+        dispatch(updateChannel({ id: data.data._id }));
+        dispatch(addChannel({ item: data.data }));
+        setHandlerAvailability("na");
+        setChannelName("");
+        setChannelHandler("");
+        setChannelPicture(null);
+        setPreview({ picture: "" });
+        handleNewMessage("Channel created.");
+        navigate(`/channel/${data.data.channelHandler}`);
+      }
+    } catch (error) {
+      showInfoFunc("red", error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      clearProgress();
+      setUploading(false);
     }
-    console.log("validation completed..");
-    const data = new FormData();
-    data.append("channelName", channelName);
-    data.append("channelHandler", channelHandler);
-    data.append("channelPicture", channelPicture);
-    sendRequest("create_channel", "POST", data, {}, false)
-      .then((result) => {
-        const data = result?.data;
-        showInfoFunc(result.success ? "green" : "red", data?.message ?? result.error);
-        if (result && result.success) {
-          dispatch(updateChannel({ id: data.data._id }));
-          dispatch(addChannel({ item: data.data }));
-          setHandlerAvailability("na");
-          setChannelName("");
-          setChannelHandler("");
-          setChannelPicture(null);
-          setPreview({ picture: "" });
-          handleNewMessage("Redirecting to your channel page....");
-          navigate(`/channel/${data.data.channelHandler}`);
-        }
-      });
   };
 
   //send request to check weather handler exist or not
@@ -160,9 +164,10 @@ export default function CreateChannel() {
           {handlerAvailability !== "na" && <p role="status">{handlerAvailability === "yes" ? "Handle is available." : "This handle is taken."}</p>}
         </div>
         {showInfo.status && <p role={showInfo.color === "red" ? "alert" : "status"} className={showInfo.color === "red" ? "form-error" : undefined}>{showInfo.message}</p>}
+        <UploadProgress percent={progress} label="Channel picture" completionLabel="Creating channel" />
         <footer className="upload-actions">
           <Link href="/channel/view" className="solid-secondary">Cancel</Link>
-          <button type="submit" className="solid-primary" disabled={loading || handlerAvailability === "no"}>{loading && <Loading small />}{loading ? "Creating…" : "Create channel"}</button>
+          <button type="submit" className="solid-primary" disabled={loading || handlerAvailability === "no"}>{loading && <Loading small />}{progress !== null && progress < 100 ? "Uploading" : loading ? "Creating" : "Create channel"}</button>
         </footer>
       </form>
     </section>
