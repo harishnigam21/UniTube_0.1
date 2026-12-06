@@ -7,10 +7,14 @@ export default function useHlsPlayback(
   video: RefObject<HTMLVideoElement | null>,
   streamURL: string | undefined,
   originalURL: string,
+  autoplay: boolean,
 ) {
   const engine = useRef<Hls | null>(null);
   const initializing = useRef(Boolean(streamURL));
   const queuedPlay = useRef(false);
+  const startLoading = useRef<(() => void) | null>(null);
+  const loadStarted = useRef(false);
+  const requestedQuality = useRef(-1);
   const fallback = useRef<(() => boolean) | null>(null);
   const [qualities, setQualities] = useState<Quality[]>([]);
   const [quality, setQuality] = useState(-1);
@@ -28,6 +32,7 @@ export default function useHlsPlayback(
       initializing.current = false;
       if (queuedPlay.current) {
         queuedPlay.current = false;
+        startLoading.current?.();
         void media?.play().catch(() => {});
       }
     }
@@ -40,21 +45,22 @@ export default function useHlsPlayback(
       queuedPlay.current = false;
       engine.current?.destroy();
       engine.current = null;
+      startLoading.current = null;
       setQualities([]);
       setQuality(-1);
       setActiveHeight(undefined);
 
-      if (position > 0 || shouldPlay) {
+      if (position > 0) {
         resume = () => {
-          if (position > 0 && Number.isFinite(media.duration)) {
+          if (Number.isFinite(media.duration)) {
             media.currentTime = Math.min(position, media.duration);
           }
-          if (shouldPlay) void media.play().catch(() => {});
         };
         media.addEventListener("loadedmetadata", resume, { once: true });
       }
       media.src = originalURL;
       sourceAttached();
+      if (shouldPlay) void media.play().catch(() => {});
       return true;
     };
 
@@ -70,16 +76,28 @@ export default function useHlsPlayback(
         return;
       }
 
-      const hls = new HlsPlayer({ capLevelToPlayerSize: true });
-      engine.current = hls;
-      hls.on(HlsPlayer.Events.MEDIA_ATTACHED, () => {
-        hls.loadSource(streamURL);
-        sourceAttached();
+      const hls = new HlsPlayer({
+        capLevelToPlayerSize: true,
+        autoStartLoad: autoplay,
+        ...(!autoplay && { maxMaxBufferLength: 30 }),
       });
+      engine.current = hls;
+      loadStarted.current = autoplay;
+      startLoading.current = () => {
+        if (loadStarted.current) return;
+        loadStarted.current = true;
+        if (requestedQuality.current >= 0) {
+          hls.startLevel = requestedQuality.current;
+          hls.loadLevel = requestedQuality.current;
+        }
+        hls.startLoad();
+      };
+      hls.on(HlsPlayer.Events.MEDIA_ATTACHED, () => hls.loadSource(streamURL));
       hls.on(HlsPlayer.Events.MANIFEST_PARSED, () => {
         setQualities(hls.levels.flatMap((level, index) =>
           level.height > 0 ? [{ index, height: level.height }] : [],
         ).sort((a, b) => b.height - a.height));
+        sourceAttached();
       });
       hls.on(HlsPlayer.Events.LEVEL_SWITCHED, (_event, data) => {
         setActiveHeight(hls.levels[data.level]?.height);
@@ -101,6 +119,9 @@ export default function useHlsPlayback(
     return () => {
       active = false;
       fallback.current = null;
+      startLoading.current = null;
+      loadStarted.current = false;
+      requestedQuality.current = -1;
       queuedPlay.current = false;
       initializing.current = Boolean(streamURL);
       if (resume) media.removeEventListener("loadedmetadata", resume);
@@ -108,17 +129,21 @@ export default function useHlsPlayback(
       engine.current = null;
       media.removeAttribute("src");
     };
-  }, [video, streamURL, originalURL]);
+  }, [video, streamURL, originalURL, autoplay]);
 
   function deferPlay() {
-    if (!initializing.current) return false;
+    if (!initializing.current) {
+      startLoading.current?.();
+      return false;
+    }
     queuedPlay.current = true;
     return true;
   }
 
   function changeQuality(index: number) {
     if (!engine.current) return;
-    engine.current.currentLevel = index;
+    requestedQuality.current = index;
+    if (loadStarted.current) engine.current.currentLevel = index;
     setQuality(index);
   }
 

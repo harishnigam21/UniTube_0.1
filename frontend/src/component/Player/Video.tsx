@@ -28,7 +28,7 @@ export default function Video({ video: VideoInfo, comments, recommendations }: {
     <section className="watch-page">
       <article className="watch-layout" data-theater={theater} key={VideoInfo._id}>
         <article className="watch-main">
-          <VideoPlayer postId={VideoInfo._id} url={VideoInfo.videoURL} streamURL={VideoInfo.streamURL} poster={VideoInfo.thumbnail} title={VideoInfo.title}
+          <VideoPlayer postId={VideoInfo._id} url={VideoInfo.videoURL} streamURL={VideoInfo.streamURL} durationLabel={VideoInfo.duration} poster={VideoInfo.thumbnail} title={VideoInfo.title}
             theater={theater} onToggleTheater={() => setTheater((current) => !current)}
             onViewRecorded={(views) => setViewUpdate({ id: VideoInfo._id, views })} />
           <h1 className="watch-title">{VideoInfo.title}</h1>

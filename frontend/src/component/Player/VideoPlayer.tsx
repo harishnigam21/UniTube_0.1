@@ -11,6 +11,7 @@ interface Props {
   postId: string;
   url: string;
   streamURL?: string;
+  durationLabel?: string;
   onViewRecorded?: (views: number) => void;
   poster?: string;
   title: string;
@@ -39,7 +40,7 @@ function captionTracks(media: HTMLVideoElement) {
 }
 
 export default function VideoPlayer({
-  postId, url, streamURL, poster, title, short, initiallyMuted = false, onMuteChange, onError,
+  postId, url, streamURL, durationLabel, poster, title, short, initiallyMuted = false, onMuteChange, onError,
   onViewRecorded, getFullscreenTarget, theater, onToggleTheater,
 }: Props) {
   const player = useRef<HTMLDivElement>(null);
@@ -67,7 +68,7 @@ export default function VideoPlayer({
   usePlaybackView(video, postId, onViewRecorded);
   const originalURL = mediaUrl(url);
   const { qualities, quality, activeHeight, changeQuality, deferPlay, fallBackToOriginal } =
-    useHlsPlayback(video, streamURL, originalURL);
+    useHlsPlayback(video, streamURL, originalURL, Boolean(short));
 
   useEffect(() => {
     const media = video.current;
@@ -113,7 +114,11 @@ export default function VideoPlayer({
 
   async function togglePlayback() {
     const media = video.current;
-    if (!media || deferPlay()) return;
+    if (!media) return;
+    if (deferPlay()) {
+      setBuffering(true);
+      return;
+    }
     if (!media.paused) {
       media.pause();
       return;
@@ -123,7 +128,7 @@ export default function VideoPlayer({
       media.load();
     }
     try { await media.play(); }
-    catch { setPlaying(false); }
+    catch { setPlaying(false); setBuffering(false); }
   }
 
   async function toggleFullscreen() {
@@ -263,7 +268,7 @@ export default function VideoPlayer({
       data-controls={controlsVisible || !playing || buffering} onKeyDown={handleKeyDown}
       onPointerMove={short ? undefined : showControls} onPointerDown={short ? undefined : showControls}>
       <video ref={video} src={streamURL ? undefined : originalURL}
-        muted={muted} loop={short} autoPlay={short} playsInline preload={short ? "auto" : "metadata"}
+        muted={muted} loop={short} autoPlay={short} playsInline preload={short ? "auto" : streamURL ? "none" : "metadata"}
         disablePictureInPicture disableRemotePlayback onContextMenu={(event) => event.preventDefault()}
         onClick={handleVideoClick}
         onDoubleClick={short ? undefined : () => { clearTimeout(clickTimer.current); void toggleFullscreen(); }}
@@ -326,7 +331,7 @@ export default function VideoPlayer({
             value={muted ? 0 : volume} onChange={(event) => changeVolume(event.currentTarget.valueAsNumber)} />}
         </div>
         {!short && <>
-          <span className="media-time">{formatTime(time)} / {formatTime(duration)}</span>
+          <span className="media-time">{formatTime(time)} / {duration ? formatTime(duration) : durationLabel?.replace(/^00:(?=\d{2}:)/, "") || "0:00"}</span>
           <div className="media-options">
             {hasCaptions && <button type="button" aria-label="Captions" aria-pressed={captionsOn} title="Captions (C)" onClick={toggleCaptions}><Captions size={20} /></button>}
             {qualities.length > 0 && (

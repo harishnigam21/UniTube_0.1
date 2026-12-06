@@ -6,3 +6,4 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 .env.local
+backend/.demo-batch/
