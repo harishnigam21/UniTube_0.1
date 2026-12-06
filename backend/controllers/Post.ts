@@ -1,3 +1,4 @@
+import { verifyMedia } from "../routes/Media.js";
 import { discardUploads, removeUpload } from "../utils/uploadFiles.js";
 import { deletePostRelated } from "../utils/deleteRelated.js";
 import type { Request, Response } from "express";
@@ -289,9 +290,9 @@ export const getMorePost = async (req: Request, res: Response) => {
 export const createPost = async (req: Request, res: Response) => {
   const { channel_id, title, type, category, tags, description, details } = req.body;
   const files = Array.isArray(req.files) ? undefined : req.files;
-  const thumbnail = files?.thumbnail?.[0]?.path.replace(/\\/g, "/");
-  const videoURL = files?.videoURL?.[0]?.path.replace(/\\/g, "/");
-  if (!thumbnail || !videoURL) {
+  let thumbnail = files?.thumbnail?.[0]?.path.replace(/\\/g, "/");
+  let videoURL = files?.videoURL?.[0]?.path.replace(/\\/g, "/");
+  if ((!thumbnail || !videoURL) && (!req.body.thumbnail || !req.body.videoURL)) {
     await discardUploads(req);
     return res.status(422).json({ message: "Thumbnail and video are required." });
   }
@@ -305,14 +306,25 @@ export const createPost = async (req: Request, res: Response) => {
     throw error;
   }
 
+  let duration: number | undefined;
+  if (!thumbnail || !videoURL) {
+    const [image, video] = await Promise.all([
+      verifyMedia(req.body.thumbnail, req.user.id, "thumbnail", type),
+      verifyMedia(req.body.videoURL, req.user.id, "videoURL", type),
+    ]);
+    thumbnail = image.url;
+    videoURL = video.url;
+    duration = Math.floor(video.duration);
+  }
+
   const postId = new mongoose.Types.ObjectId().toHexString();
   const data: VideoJob = {
     postId, user_id: req.user.id, channel_id, title: title.trim(), type: type.toLowerCase(),
     category: category.trim().toLowerCase(), tags, thumbnail, videoURL, description, details,
   };
-  if (!videoQueueEnabled) {
+  if (duration !== undefined || !videoQueueEnabled) {
     try {
-      await processVideo(data);
+      await processVideo(data, duration);
       return res.status(201).json({ message: "Video published.", postId });
     } catch (error) {
       if (error instanceof InvalidVideo) return res.status(422).json({ message: error.message });
@@ -352,6 +364,12 @@ export const updatePost = async (req: Request, res: Response) => {
   if (typeof changes.category === "string") changes.category = changes.category.trim().toLowerCase();
   if (req.file) changes.thumbnail = req.file.path.replace(/\\/g, "/");
 
+  if (input.thumbnail !== undefined) {
+    const post = await Post.findOne({ _id: req.params.id, user_id: req.user.id }).select("type").lean();
+    if (!post) return res.status(404).json({ message: "Post not found or unauthorized." });
+    changes.thumbnail = (await verifyMedia(input.thumbnail, req.user.id, "thumbnail", post.type)).url;
+  }
+
   let previous;
   try {
     previous = await Post.findOneAndUpdate(
@@ -367,7 +385,7 @@ export const updatePost = async (req: Request, res: Response) => {
     await discardUploads(req);
     return res.status(404).json({ message: "Post not found or unauthorized." });
   }
-  if (req.file && previous.thumbnail !== changes.thumbnail) await removeUpload(previous.thumbnail);
+  if (changes.thumbnail && previous.thumbnail !== changes.thumbnail) await removeUpload(previous.thumbnail);
   return res.json({
     success: true,
     message: "Post updated.",

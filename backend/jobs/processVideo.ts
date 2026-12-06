@@ -14,19 +14,21 @@ export class InvalidVideo extends UnrecoverableError {}
 
 const probe = promisify(execFile);
 
-export async function processVideo(job: VideoJob) {
+export async function processVideo(job: VideoJob, verifiedDuration?: number) {
   if (await Post.exists({ _id: job.postId })) return;
-  let duration: number;
+  let duration = verifiedDuration;
   try {
-    const { stdout } = await probe(ffprobe.path, [
-      "-v", "error",
-      "-protocol_whitelist", "file",
-      "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,wav",
-      "-show_entries", "format=duration",
-      "-of", "default=noprint_wrappers=1:nokey=1",
-      job.videoURL,
-    ], { timeout: 30_000, maxBuffer: 64 * 1024, windowsHide: true });
-    duration = stdout.trim() ? Math.floor(Number(stdout.trim())) : NaN;
+    if (duration === undefined) {
+      const { stdout } = await probe(ffprobe.path, [
+        "-v", "error",
+        "-protocol_whitelist", "file",
+        "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,wav",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        job.videoURL,
+      ], { timeout: 30_000, maxBuffer: 64 * 1024, windowsHide: true });
+      duration = stdout.trim() ? Math.floor(Number(stdout.trim())) : NaN;
+    }
     if (!Number.isFinite(duration) || duration < 0) throw new Error("Invalid duration");
   } catch {
     await Promise.all([removeUpload(job.thumbnail), removeUpload(job.videoURL)]);

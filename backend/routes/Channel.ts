@@ -5,6 +5,15 @@ import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
 import { imageUpload } from "../middlewares/multer/Upload.js";
 import { discardUploads } from "../utils/uploadFiles.js";
 
+import { cloudinaryConfig } from "./Media.js";
+import { HttpError } from "../middlewares/httpError.js";
+
+const legacyUpload = (upload: RequestHandler): RequestHandler => (req, res, next) => {
+  if (!req.is("multipart/form-data")) return next();
+  if (cloudinaryConfig()) return next(new HttpError(415, "Upload media directly to Cloudinary."));
+  return upload(req, res, next);
+};
+
 const router = express.Router();
 const handlePattern = /^@[a-z0-9._-]{3,30}$/;
 const uploadPicture = imageUpload.fields([{ name: "channelPicture", maxCount: 1 }]);
@@ -46,7 +55,7 @@ const validateCreate: RequestHandler = async (req, res, next) => {
   };
   if (!validName(channelName)) return reject("Enter a channel name of 4 to 100 characters.");
   if (typeof channelHandler !== "string" || !handlePattern.test(channelHandler)) return reject("Enter a valid channel handle beginning with @.");
-  if (!files?.channelPicture?.[0]) return reject("A channel profile picture is required.");
+  if (!files?.channelPicture?.[0] && typeof req.body.channelPicture !== "string") return reject("A channel profile picture is required.");
   req.body.channelName = channelName.trim();
   next();
 };
@@ -55,7 +64,7 @@ const validateUpdate: RequestHandler = (req, res, next) => {
   const { channelName, channelBanner, channelPicture, description } = req.body ?? {};
   const reject = (message: string) => res.status(422).json({ message });
   if (channelName !== undefined && !validName(channelName)) return reject("Enter a channel name of 4 to 100 characters.");
-  if ([channelBanner, channelPicture].some((value) => value !== undefined && !validImageUrl(value))) {
+  if ([channelBanner, channelPicture].some((value) => value !== undefined && (cloudinaryConfig() ? typeof value !== "string" : !validImageUrl(value)))) {
     return reject("Channel images require a valid image URL.");
   }
   if (description !== undefined && (typeof description !== "string" || description.length > 1000)) {
@@ -70,7 +79,7 @@ const validateUpdate: RequestHandler = (req, res, next) => {
 
 router.get("/my_channels", jwtVerifier, getChannels);
 router.get("/channel/:handler", jwtVerifier, getChannel);
-router.post("/create_channel", jwtVerifier, uploadPicture, validateCreate, createChannel);
+router.post("/create_channel", jwtVerifier, legacyUpload(uploadPicture), validateCreate, createChannel);
 router.delete("/delete_channel/:id", jwtVerifier, deleteChannel);
 router.patch("/update_channel/:id", jwtVerifier, validateUpdate, updateChannel);
 router.patch("/new_subscriber/:id", jwtVerifier, subscriberToggle);

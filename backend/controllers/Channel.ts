@@ -1,3 +1,4 @@
+import { cloudinaryConfig, verifyMedia } from "../routes/Media.js";
 import { removeUpload } from "../utils/uploadFiles.js";
 import { deletePostRelated } from "../utils/deleteRelated.js";
 import type { Request, Response } from "express";
@@ -97,7 +98,9 @@ export const createChannel = async (req: Request, res: Response) => {
   const files = Array.isArray(req.files) ? undefined : req.files;
   const picturePath = files?.channelPicture
     ? files.channelPicture[0].path.replace(/\\/g, "/")
-    : undefined;
+    : (await verifyMedia(req.body.channelPicture, req.user.id, "channelPicture")).url;
+  const bannerPath = req.body.channelBanner === undefined ? undefined :
+    (await verifyMedia(req.body.channelBanner, req.user.id, "channelBanner")).url;
   if (!picturePath) return res.status(422).json({ message: "Channel picture is required" });
   const session = await mongoose.startSession();
   try {
@@ -133,6 +136,7 @@ export const createChannel = async (req: Request, res: Response) => {
           channelName,
           channelHandler,
           channelPicture: picturePath,
+          channelBanner: bannerPath,
         },
       ],
       { session },
@@ -154,6 +158,7 @@ export const createChannel = async (req: Request, res: Response) => {
         channelName: createChannel.channelName,
         channelHandler: createChannel.channelHandler,
         channelPicture: createChannel.channelPicture,
+        channelBanner: createChannel.channelBanner,
         subscribers: 0,
         posts: 0,
       },
@@ -195,6 +200,11 @@ export const deleteChannel = async (req: Request, res: Response) => {
 //available only for channel creator
 //Only updates the field that are updatable
 export const updateChannel = async (req: Request, res: Response) => {
+  if (cloudinaryConfig()) {
+    for (const field of ["channelPicture", "channelBanner"]) {
+      if (req.body[field] !== undefined) req.body[field] = (await verifyMedia(req.body[field], req.user.id, field)).url;
+    }
+  }
   try {
     //remove unwanted payloads
     const acceptedKey = [

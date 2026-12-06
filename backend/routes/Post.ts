@@ -5,10 +5,18 @@ import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
 import { imageUpload, upload } from "../middlewares/multer/Upload.js";
 import { discardUploads } from "../utils/uploadFiles.js";
 
+import { cloudinaryConfig, postTypes } from "./Media.js";
+import { HttpError } from "../middlewares/httpError.js";
+
+const legacyUpload = (upload: RequestHandler): RequestHandler => (req, res, next) => {
+  if (!req.is("multipart/form-data")) return next();
+  if (cloudinaryConfig()) return next(new HttpError(415, "Upload media directly to Cloudinary."));
+  return upload(req, res, next);
+};
+
 const router = express.Router();
 const uploadPost = upload.fields([{ name: "thumbnail", maxCount: 1 }, { name: "videoURL", maxCount: 1 }]);
 const uploadThumbnail = imageUpload.single("thumbnail");
-const postTypes = new Set(["video", "short", "audio", "news", "podcast", "playlist", "course"]);
 
 router.param("id", (_req, res, next, id: string) => {
   if (!mongoose.isObjectIdOrHexString(id)) {
@@ -45,9 +53,10 @@ function validatePostBody(create: boolean): RequestHandler {
       if (typeof body.channel_id !== "string" || !mongoose.isObjectIdOrHexString(body.channel_id)) return reject("Invalid channel ID.");
       if (typeof body.title !== "string" || body.title.trim().length < 3 || body.title.length > 200) return reject("Enter a title of 3 to 200 characters.");
       if (typeof body.type !== "string" || !postTypes.has(body.type.toLowerCase())) return reject("Invalid post type.");
-      if (!files?.thumbnail?.[0] || !files?.videoURL?.[0]) return reject("A thumbnail and video are required.");
-      if (files.thumbnail[0].size > 5 * 1024 * 1024) return reject("The thumbnail must be at most 5 MB.", 413);
-    } else if (!req.file && ["category", "tags", "description", "details"].every((field) => body[field] === undefined)) {
+      if ((!files?.thumbnail?.[0] || !files?.videoURL?.[0]) &&
+          (typeof body.thumbnail !== "string" || typeof body.videoURL !== "string")) return reject("A thumbnail and video are required.");
+      if ((files?.thumbnail?.[0]?.size ?? 0) > 5 * 1024 * 1024) return reject("The thumbnail must be at most 5 MB.", 413);
+    } else if (!req.file && body.thumbnail === undefined && ["category", "tags", "description", "details"].every((field) => body[field] === undefined)) {
       return reject("No post changes were provided.");
     }
 
@@ -95,7 +104,7 @@ const validateFeed: RequestHandler = (req, res, next) => {
 router.route("/post/:id")
   .get(jwtVerifier, getPost)
   .delete(jwtVerifier, deletePost)
-  .patch(jwtVerifier, uploadThumbnail, validatePostBody(false), updatePost);
+  .patch(jwtVerifier, legacyUpload(uploadThumbnail), validatePostBody(false), updatePost);
 router.post("/post/:id/view/start", jwtVerifier, (req, res, next) => {
   const playbackId = req.body?.playbackId;
   if (typeof playbackId !== "string" || !/^[a-f0-9]{32}$/.test(playbackId)) {
@@ -114,6 +123,6 @@ router.post("/post/:id/view", jwtVerifier, (req, res, next) => {
 
 router.get("/posts", jwtVerifier, validateFeed, getMorePost);
 router.get("/post-jobs/:id", jwtVerifier, getVideoJob);
-router.post("/create_post", jwtVerifier, uploadPost, validatePostBody(true), createPost);
+router.post("/create_post", jwtVerifier, legacyUpload(uploadPost), validatePostBody(true), createPost);
 
 export default router;
