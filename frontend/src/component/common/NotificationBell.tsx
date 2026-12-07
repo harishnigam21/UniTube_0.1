@@ -1,6 +1,8 @@
 "use client";
 
+import RelativeTime from "@/component/common/RelativeTime";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
+import type { ChannelSummary } from "@/types";
 import { mediaUrl } from "@/config";
 import Link from "next/link";
 import { Bell } from "lucide-react";
@@ -20,42 +22,45 @@ interface Notification {
   readAt: string | null;
 }
 
-interface Inbox { items: Notification[]; unread: number }
+interface Inbox { items: Notification[]; unread: number; subscriptions?: Array<ChannelSummary & { unread: boolean }> }
 
 function playChime(audio: AudioContext | null) {
-  if (!audio || audio.state !== "running") return;
+  if (!audio || audio.state !== "running") return false;
 
   for (const [index, frequency] of [659.25, 880].entries()) {
-    const start = audio.currentTime + index * 0.11;
+    const start = audio.currentTime + index * 0.16;
     const note = audio.createOscillator();
     const volume = audio.createGain();
     note.frequency.value = frequency;
     volume.gain.setValueAtTime(0.001, start);
-    volume.gain.exponentialRampToValueAtTime(0.09, start + 0.018);
-    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+    volume.gain.exponentialRampToValueAtTime(0.22, start + 0.024);
+    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.26);
     note.connect(volume).connect(audio.destination);
     note.start(start);
-    note.stop(start + 0.2);
+    note.stop(start + 0.28);
   }
+  return true;
 }
 
-export default function NotificationBell({ notify }: { notify: (message: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [inbox, setInbox] = useState<Inbox | null>(null);
+export function useNotificationInbox(accountId: string | undefined, subscriptionIds: string[], notify: (message: string) => void) {
+  const [accountInbox, setInbox] = useState<{ owner: string; data: Inbox } | null>(null);
   const { sendRequest, error } = useApi();
-  const id = useId();
-  const panel = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const audio = useRef<AudioContext | null>(null);
   const sequence = useRef(0);
+  const retryAt = useRef(0);
   const seen = useRef<Set<string> | null>(null);
   const pushed = useRef(new Set<string>());
-  useOutsideClick({ container: panel, trigger, enabled: open, onOutside: () => setOpen(false) });
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (manual = false) => {
+    if (!accountId || (!manual && Date.now() < retryAt.current)) return;
     const request = ++sequence.current;
     const result = await sendRequest<Inbox>("notifications", "GET", null, {}, false);
-    if (!result.success || request !== sequence.current) return;
+    if (request !== sequence.current) return;
+    if (!result.success) {
+      if (result.status === 404 || result.status >= 500) retryAt.current = Date.now() + 60000;
+      return;
+    }
+    retryAt.current = 0;
 
     const previous = seen.current;
     const items = result.data.items;
@@ -63,23 +68,31 @@ export default function NotificationBell({ notify }: { notify: (message: string)
     const newest = items.find((item) => !item.readAt &&
       (previous ? !previous.has(item._id) : pushed.current.has(item._id)));
     pushed.current.clear();
-    setInbox(result.data);
+    setInbox({ owner: accountId, data: result.data });
     if (newest) {
       notify(newest.channelName + " published " + newest.title);
       playChime(audio.current);
     }
-  }, [notify, sendRequest]);
+  }, [accountId, notify, sendRequest]);
+
+  const enableAudio = useCallback(async () => {
+    if (typeof AudioContext === "undefined") return null;
+    try {
+      const context = audio.current ??= new AudioContext();
+      if (context.state !== "running") await context.resume();
+      return context;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  async function testSound() {
+    if (!playChime(await enableAudio())) notify("Notification sound is unavailable in this browser.");
+  }
 
   useEffect(() => {
-    function unlockAudio() {
-      if (typeof AudioContext === "undefined") return;
-      try {
-        audio.current ??= new AudioContext();
-        if (audio.current.state !== "running") void audio.current.resume().catch(() => {});
-      } catch {
-        // The inbox can still receive notifications when browser audio is unavailable.
-      }
-    }
+    if (!accountId) return;
+    const unlockAudio = () => { void enableAudio(); };
 
     document.addEventListener("pointerup", unlockAudio, { capture: true });
     document.addEventListener("keydown", unlockAudio, { capture: true });
@@ -89,39 +102,63 @@ export default function NotificationBell({ notify }: { notify: (message: string)
       if (audio.current) void audio.current.close().catch(() => {});
       audio.current = null;
     };
-  }, []);
+  }, [accountId, enableAudio]);
 
   useEffect(() => {
-    void refresh();
-    const stream = new EventSource("/api/backend/notifications/events");
-    stream.addEventListener("ready", () => { void refresh(); });
-    stream.addEventListener("notification", (event: MessageEvent) => {
-      const { id }: { id: string } = JSON.parse(event.data);
-      pushed.current.add(id);
-      void refresh();
-    });
+    seen.current = null;
+    pushed.current.clear();
+    retryAt.current = 0;
+    return () => { sequence.current++; };
+  }, [accountId]);
 
-    // Reconcile the inbox even if the stream connects after an event or a proxy buffers it.
-    const reconcile = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    const timer = window.setInterval(reconcile, 15000);
-    document.addEventListener("visibilitychange", reconcile);
-    window.addEventListener("online", reconcile);
+  const inboxAvailable = Boolean(accountId && accountInbox?.owner === accountId);
+  useEffect(() => {
+    if (!accountId) return;
+    let stream: EventSource | undefined;
+
+    function connect() {
+      stream = new EventSource("/api/backend/notifications/events");
+      stream.addEventListener("ready", () => { void refresh(); });
+      stream.addEventListener("notification", (event: MessageEvent) => {
+        const { id }: { id: string } = JSON.parse(event.data);
+        pushed.current.add(id);
+        void refresh();
+      });
+    }
+
+    function reconnectIfNeeded() {
+      if (document.visibilityState !== "visible") return;
+      if (!stream) void refresh();
+      else if (stream.readyState === EventSource.CLOSED) connect();
+    }
+
+    if (inboxAvailable) connect();
+    document.addEventListener("visibilitychange", reconnectIfNeeded);
+    window.addEventListener("online", reconnectIfNeeded);
     return () => {
-      sequence.current++;
-      stream.close();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", reconcile);
-      window.removeEventListener("online", reconcile);
+      stream?.close();
+      document.removeEventListener("visibilitychange", reconnectIfNeeded);
+      window.removeEventListener("online", reconnectIfNeeded);
     };
-  }, [refresh]);
+  }, [accountId, inboxAvailable, refresh]);
 
-  async function markRead(id?: string) {
-    const result = await sendRequest("notifications/read", "PATCH", id ? { id } : {}, {}, false);
+  useEffect(() => { void refresh(); }, [refresh, subscriptionIds]);
+
+  async function markRead(selection: { id?: string; channelId?: string } = {}) {
+    const result = await sendRequest("notifications/read", "PATCH", selection, {}, false);
     if (!result.success) notify(result.error);
     else void refresh();
   }
+
+  return { inbox: accountInbox?.owner === accountId ? accountInbox?.data ?? null : null, refresh, markRead, error, testSound };
+}
+
+export default function NotificationBell({ inbox, refresh, markRead, error, testSound }: ReturnType<typeof useNotificationInbox>) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useOutsideClick({ container: panel, trigger, enabled: open, onOutside: () => setOpen(false) });
 
   const unread = inbox?.unread ?? 0;
   return <div className="notifications" onKeyDown={(event) => {
@@ -132,7 +169,7 @@ export default function NotificationBell({ notify }: { notify: (message: string)
   }}>
     <button ref={trigger} type="button" className="icon-button" aria-label={unread ? "Notifications, " + unread + " unread" : "Notifications"}
       aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => {
-        if (!open) void refresh();
+        if (!open) void refresh(true);
         setOpen(!open);
       }}>
       <Bell size={19} />
@@ -141,17 +178,19 @@ export default function NotificationBell({ notify }: { notify: (message: string)
     {open && <div className="notifications-panel" id={id} ref={panel}>
       <div className="notifications-heading">
         <h2>Notifications</h2>
-        {unread > 0 && <button type="button" onClick={() => void markRead()}>Mark all as read</button>}
+        <div className="notification-actions">
+          <button type="button" onClick={() => void testSound()}>Test sound</button>
+          {unread > 0 && <button type="button" onClick={() => void markRead()}>Mark all as read</button>}
+        </div>
       </div>
       {error ? <p role="alert">{error}</p> : !inbox ? <p role="status">Loading notifications</p>
         : !inbox.items.length ? <p>No notifications yet.</p>
         : <ul>{inbox.items.map((item) => {
-          const timestamp = item.publishedAt ?? item.createdAt;
           return <li key={item._id}>
             <Link href={(item.postType === "short" ? "/shorts?v=" : "/watch?v=") + encodeURIComponent(item.post_id)}
               data-unread={!item.readAt} onClick={() => {
                 setOpen(false);
-                if (!item.readAt) void markRead(item._id);
+                if (!item.readAt) void markRead({ id: item._id });
               }}>
               <span className="avatar notification-avatar">
                 <ImageWithFallback src={item.channelPicture && mediaUrl(item.channelPicture)} name={item.channelName} />
@@ -159,9 +198,7 @@ export default function NotificationBell({ notify }: { notify: (message: string)
               <div className="notification-details">
                 <strong>{item.title}</strong>
                 <span>{item.channelName} ? {item.postType === "short" ? "Short" : "New post"}</span>
-                {timestamp && <time dateTime={timestamp}>
-                  {new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
-                </time>}
+                <RelativeTime timestamp={item.publishedAt} fallback={item.createdAt} />
                 {!item.readAt && <span className="sr-only">Unread</span>}
               </div>
             </Link>

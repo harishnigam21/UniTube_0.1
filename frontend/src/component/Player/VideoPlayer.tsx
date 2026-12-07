@@ -1,10 +1,11 @@
 import { Captions, Maximize, Minimize, Pause, Play, RectangleHorizontal, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import Loading from "../other/Loading";
 import ImageWithFallback from "../common/ImageWithFallback";
 import { ShortStageSkeleton } from "./ShortsSkeleton";
 import usePlaybackView from "./usePlaybackView";
+import { useOutsideClick } from "@/hooks/useOutsideClick";
 import useHlsPlayback from "./useHlsPlayback";
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
   title: string;
   short?: boolean;
   initiallyMuted?: boolean;
+  initialVolume?: number;
+  onVolumeChange?: (volume: number) => void;
   onMuteChange?: (muted: boolean) => void;
   onError?: () => void;
   getFullscreenTarget?: () => HTMLElement | null;
@@ -40,12 +43,17 @@ function captionTracks(media: HTMLVideoElement) {
 }
 
 export default function VideoPlayer({
-  postId, url, streamURL, durationLabel, poster, title, short, initiallyMuted = false, onMuteChange, onError,
+  postId, url, streamURL, durationLabel, poster, title, short, initiallyMuted = false, initialVolume = 1, onVolumeChange, onMuteChange, onError,
   onViewRecorded, getFullscreenTarget, theater, onToggleTheater,
 }: Props) {
   const player = useRef<HTMLDivElement>(null);
   const video = useRef<FullscreenVideo>(null);
-  const lastVolume = useRef(1);
+  const volumeGroup = useRef<HTMLDivElement>(null);
+  const volumeButton = useRef<HTMLButtonElement>(null);
+  const volumeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const volumeId = useId();
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const lastVolume = useRef(initialVolume || 1);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const activityTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
@@ -55,7 +63,7 @@ export default function VideoPlayer({
   const [failed, setFailed] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [muted, setMuted] = useState(initiallyMuted);
-  const [volume, setVolume] = useState(1);
+  const [volume, setVolume] = useState(initialVolume);
   const [speed, setSpeed] = useState(1);
   const [duration, setDuration] = useState(0);
   const [time, setTime] = useState(0);
@@ -104,6 +112,26 @@ export default function VideoPlayer({
       clearTimeout(activityTimer.current);
     };
   }, [getFullscreenTarget, short]);
+
+  useEffect(() => {
+    if (video.current && video.current.volume !== initialVolume) video.current.volume = initialVolume;
+  }, [initialVolume]);
+
+  function closeVolume(restoreFocus = false) {
+    clearTimeout(volumeTimer.current);
+    setVolumeOpen(false);
+    if (restoreFocus) volumeButton.current?.focus();
+  }
+
+  function hideVolumeAfter(delay = 3000) {
+    clearTimeout(volumeTimer.current);
+    volumeTimer.current = setTimeout(() => {
+      closeVolume(document.activeElement?.id === volumeId);
+    }, delay);
+  }
+
+  useOutsideClick({ container: volumeGroup, enabled: Boolean(short && volumeOpen), onOutside: () => closeVolume() });
+  useEffect(() => () => clearTimeout(volumeTimer.current), []);
 
   function showControls() {
     if (short) return;
@@ -157,7 +185,7 @@ export default function VideoPlayer({
   function toggleMute() {
     const media = video.current;
     if (!media) return;
-    if (!short && media.volume === 0) changeVolume(lastVolume.current);
+    if (media.volume === 0) changeVolume(lastVolume.current);
     else media.muted = !media.muted;
   }
 
@@ -166,6 +194,7 @@ export default function VideoPlayer({
     setVolume(media.volume);
     setMuted(media.muted);
     onMuteChange?.(media.muted);
+    onVolumeChange?.(media.volume);
   }
 
   function seek(position: number) {
@@ -322,13 +351,31 @@ export default function VideoPlayer({
         <button type="button" aria-label={playText} title={short ? playText : playText + " (K)"} onClick={togglePlayback}>
           {playing ? <Pause size={20} /> : playText === "Replay" ? <RotateCcw size={20} /> : <Play size={20} />}
         </button>
-        <div className="media-volume">
-          <button type="button" aria-label={volumeText} title={short ? volumeText : volumeText + " (M)"} onClick={toggleMute}>
+        <div ref={volumeGroup} className="media-volume" onKeyDown={(event) => {
+          if (short && volumeOpen && event.key === "Escape") {
+            event.stopPropagation();
+            closeVolume(true);
+          }
+        }}>
+          <button ref={volumeButton} type="button" aria-label={short ? "Volume settings" : volumeText}
+            title={short ? "Volume settings" : volumeText + " (M)"} aria-expanded={short ? volumeOpen : undefined}
+            aria-controls={short && volumeOpen ? volumeId : undefined} onClick={() => {
+              if (!short) { toggleMute(); return; }
+              if (volumeOpen) closeVolume();
+              else {
+                setVolumeOpen(true);
+                hideVolumeAfter();
+              }
+            }}>
             {volumeText === "Unmute" ? <VolumeX size={20} /> : <Volume2 size={20} />}
           </button>
-          {!short && <input className="media-volume-slider" type="range" min={0} max={1} step={.05}
+          {(!short || volumeOpen) && <input id={volumeId} className="media-volume-slider" type="range" min={0} max={1} step={.05}
             aria-label="Volume" aria-valuetext={Math.round((muted ? 0 : volume) * 100) + "%"}
-            value={muted ? 0 : volume} onChange={(event) => changeVolume(event.currentTarget.valueAsNumber)} />}
+            value={muted ? 0 : volume} onChange={(event) => changeVolume(event.currentTarget.valueAsNumber)}
+            onPointerDown={short ? () => clearTimeout(volumeTimer.current) : undefined}
+            onPointerUp={short ? () => hideVolumeAfter(1200) : undefined}
+            onPointerCancel={short ? () => hideVolumeAfter() : undefined}
+            onKeyUp={short ? () => hideVolumeAfter() : undefined} />}
         </div>
         {!short && <>
           <span className="media-time">{formatTime(time)} / {duration ? formatTime(duration) : durationLabel?.replace(/^00:(?=\d{2}:)/, "") || "0:00"}</span>

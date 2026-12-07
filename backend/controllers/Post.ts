@@ -92,6 +92,7 @@ export const getPost = async (req: Request, res: Response) => {
           details: 1,
           thumbnail: 1,
           postedAt: 1,
+          createdAt: 1,
           duration: 1,
           user_id: { firstname: 1, lastname: 1 },
           channel_id: {

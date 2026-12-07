@@ -40,6 +40,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
   const [error, setError] = useState("");
   const [moreError, setMoreError] = useState("");
   const [muted, setMuted] = useState(true);
+  const [volume, setVolume] = useState(1);
   const viewer = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const getFullscreenTarget = useCallback(() => viewer.current, []);
@@ -150,7 +151,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
             {clips.map((clip) => <article className="shorts-slide" data-clip={clip.id} key={clip.id}>
               <div className="shorts-frame">
                 {clip.id === activeId
-                  ? <ActiveShort clip={clip} initialVideo={initialVideo?._id === clip.id ? initialVideo : null} muted={muted} setMuted={setMuted} getFullscreenTarget={getFullscreenTarget} />
+                  ? <ActiveShort clip={clip} initialVideo={initialVideo?._id === clip.id ? initialVideo : null} muted={muted} setMuted={setMuted} volume={volume} setVolume={setVolume} getFullscreenTarget={getFullscreenTarget} />
                   : <div className="shorts-stage">
                     <ImageWithFallback className="shorts-stage-thumbnail" src={clip.summary?.thumbnail && stillThumbnailUrl(clip.summary.thumbnail)} name={clip.summary?.title} loading="lazy" />
                   </div>}
@@ -164,11 +165,13 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
   );
 }
 
-function ActiveShort({ clip, initialVideo, muted, setMuted, getFullscreenTarget }: {
+function ActiveShort({ clip, initialVideo, muted, setMuted, volume, setVolume, getFullscreenTarget }: {
   clip: Clip;
   initialVideo: VideoDetail | null;
   muted: boolean;
   setMuted: (value: boolean) => void;
+  volume: number;
+  setVolume: (value: number) => void;
   getFullscreenTarget: () => HTMLDivElement | null;
 }) {
   const { handleNewMessage } = usePageContext();
@@ -201,7 +204,7 @@ function ActiveShort({ clip, initialVideo, muted, setMuted, getFullscreenTarget 
 
   return <>
     <div className="shorts-stage">
-      {video ? <VideoPlayer short postId={video._id} url={video.videoURL} streamURL={video.streamURL} poster={thumbnail} title={video.title} initiallyMuted={muted} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
+      {video ? <VideoPlayer short postId={video._id} url={video.videoURL} streamURL={video.streamURL} poster={thumbnail} title={video.title} initiallyMuted={muted} initialVolume={volume} onVolumeChange={setVolume} onMuteChange={setMuted} getFullscreenTarget={getFullscreenTarget}
         onViewRecorded={(views) => setVideo((current) => current ? { ...current, views } : current)}
         onError={() => { setVideo(null); setError("Could not play this short."); }} />
         : <>

@@ -12,6 +12,7 @@ import {
   setSelectedChannel,
   updateSelectedChannelSubscribe,
 } from "../../store/Slices/channelSlice";
+import { setChannelSubscription } from "@/store/Slices/userSlice";
 import Video from "../repetative/Video";
 import useApi from "../../hooks/Api";
 import Loading from "../other/Loading";
@@ -49,6 +50,7 @@ export default function Channel({ initialChannel }: { initialChannel: ChannelDet
         const data = result?.data;
         if (result && result.success) {
           dispatch(updateSelectedChannelSubscribe({ id, count: result.data.subscriber, status: result.data.status }));
+          dispatch(setChannelSubscription({ id, active: result.data.status }));
           handleNewMessage(data?.message);
         }
       },

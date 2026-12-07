@@ -4,6 +4,8 @@ import { MessageCircle, UserCheck, UserPlus, Share2, ThumbsDown, ThumbsUp } from
 import { brand } from "@/brand";
 import { mediaUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
+import { useAppDispatch } from "@/store/hooks";
+import { setChannelSubscription } from "@/store/Slices/userSlice";
 import useApi from "@/hooks/Api";
 import { millifyNum } from "../../utils/millify";
 
@@ -23,6 +25,7 @@ interface Props {
 }
 
 export default function VideoInteractiveBar({ channelid, postid, channelPicture, channelHandler, channelName, subscriber, isSubscribed, likes, isliked, isDisLiked, handleNewMessage, onOpenComments }: Props) {
+  const dispatch = useAppDispatch();
   const [reactions, setReactions] = useState({ likes: likes ?? 0, liked: Boolean(isliked), disliked: Boolean(isDisLiked) });
   const [subscription, setSubscription] = useState({ count: subscriber ?? 0, active: Boolean(isSubscribed) });
   const { loading, sendRequest } = useApi();
@@ -44,8 +47,10 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
   async function subscribe() {
     if (!channelid || loading) return;
     const result = await sendRequest<{ subscriber: number; status: boolean }>("new_subscriber/" + channelid, "PATCH", null, {}, false);
-    if (result.success) setSubscription({ count: result.data.subscriber, active: result.data.status });
-    else handleNewMessage(result.error);
+    if (result.success) {
+      setSubscription({ count: result.data.subscriber, active: result.data.status });
+      dispatch(setChannelSubscription({ id: channelid, active: result.data.status }));
+    } else handleNewMessage(result.error);
   }
 
   async function share() {

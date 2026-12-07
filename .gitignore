@@ -12,3 +12,4 @@ next-env.d.ts
 /backend/.notification-demo/
 /backend/.notification-retest/
 /frontend/.*-smoke.mjs
+todo.txt

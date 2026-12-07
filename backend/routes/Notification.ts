@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import mongoose from "mongoose";
 import Channel from "../models/Channel.js";
+import User from "../models/User.js";
 import Post from "../models/Post.js";
 import Notification from "../models/Notification.js";
 import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
@@ -80,7 +81,7 @@ router.get("/notifications/events", jwtVerifier, (req, res) => {
 
 router.get("/notifications", jwtVerifier, async (req, res) => {
   const filter = { recipient: new mongoose.Types.ObjectId(req.user.id) };
-  const [items, unread] = await Promise.all([
+  const [items, unreadGroups, user] = await Promise.all([
     Notification.aggregate([
       { $match: filter },
       { $sort: { createdAt: -1, _id: -1 } },
@@ -94,18 +95,43 @@ router.get("/notifications", jwtVerifier, async (req, res) => {
         publishedAt: { $ifNull: [{ $arrayElemAt: ["$post.createdAt", 0] }, "$createdAt"] },
       } },
     ]),
-    Notification.countDocuments({ ...filter, readAt: null }),
+    Notification.aggregate<{ _id: mongoose.Types.ObjectId | null; count: number }>([
+      { $match: { ...filter, readAt: null } },
+      { $group: { _id: "$post_id", count: { $sum: 1 } } },
+      { $lookup: { from: Post.collection.name, localField: "_id", foreignField: "_id", as: "post" } },
+      { $group: { _id: { $ifNull: [{ $arrayElemAt: ["$post.channel_id", 0] }, null] }, count: { $sum: "$count" } } },
+    ]),
+    User.findById(req.user.id).select("subscription").lean(),
   ]);
-  res.json({ items, unread });
+  const subscriptions = await Channel.find({ _id: { $in: user?.subscription ?? [] } })
+    .select("channelName channelHandler channelPicture").sort({ channelName: 1, _id: 1 }).lean();
+  const unreadChannels = new Set(unreadGroups.filter((group) => group._id).map((group) => String(group._id)));
+  res.json({
+    items,
+    unread: unreadGroups.reduce((sum, group) => sum + group.count, 0),
+    subscriptions: subscriptions.map((channel) => ({ ...channel, unread: unreadChannels.has(String(channel._id)) })),
+  });
 });
 
 router.patch("/notifications/read", jwtVerifier, async (req, res) => {
-  const { id } = req.body ?? {};
-  if (id !== undefined && (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id))) {
-    return res.status(422).json({ message: "Invalid notification ID." });
+  const { id, channelId } = req.body ?? {};
+  if ([id, channelId].some((value) => value !== undefined &&
+    (typeof value !== "string" || !mongoose.isObjectIdOrHexString(value))) || (id && channelId)) {
+    return res.status(422).json({ message: "Invalid notification selection." });
+  }
+  const filter = { recipient: new mongoose.Types.ObjectId(req.user.id), readAt: null };
+  let ids: mongoose.Types.ObjectId[] | undefined;
+  if (channelId) {
+    const rows = await Notification.aggregate<{ _id: mongoose.Types.ObjectId }>([
+      { $match: filter },
+      { $lookup: { from: Post.collection.name, localField: "post_id", foreignField: "_id", as: "post" } },
+      { $match: { "post.channel_id": new mongoose.Types.ObjectId(channelId) } },
+      { $project: { _id: 1 } },
+    ]);
+    ids = rows.map((row) => row._id);
   }
   await Notification.updateMany({
-    recipient: req.user.id, readAt: null, ...(id ? { _id: id } : {}),
+    ...filter, ...(id ? { _id: id } : ids ? { _id: { $in: ids } } : {}),
   }, { $set: { readAt: new Date() } });
   res.json({ success: true });
 });

@@ -4,14 +4,16 @@ import useMediaUpload from "@/hooks/useMediaUpload";
 import UploadProgress from "@/component/common/UploadProgress";
 
 import Link from "next/link";
-import NotificationBell from "@/component/common/NotificationBell";
+import NotificationBell, { useNotificationInbox } from "@/component/common/NotificationBell";
 import Brand from "@/component/common/Brand";
 import CategoryBar from "@/component/common/CategoryBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  ChevronDown,
   Clapperboard,
   Compass,
   House,
+  ListVideo,
   Menu,
   Moon,
   Plus,
@@ -23,6 +25,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
@@ -47,6 +50,7 @@ export default function App({ children }: { children: ReactNode }) {
   const header = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
+  const profilePicture = useRef<HTMLInputElement>(null);
   const accountMenu = useRef<HTMLDetailsElement>(null);
   const router = useRouter();
   const params = useSearchParams();
@@ -72,6 +76,10 @@ export default function App({ children }: { children: ReactNode }) {
   const [sidebarCompacted, setSidebarCompacted] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
   const [message, handleNewMessage] = useState("");
+  const notifications = useNotificationInbox(signedIn ? user._id : undefined, user.subscription, handleNewMessage);
+  const subscriptions = notifications.inbox?.subscriptions ?? [];
+  const subscriptionListId = useId();
+  const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">();
   const [search, setSearch] = useState(params.get("q") ?? "");
   const desktop = screenSize.width >= 900;
@@ -333,23 +341,29 @@ export default function App({ children }: { children: ReactNode }) {
                 <Plus size={19} />
                 <span>Create</span>
               </Link>
-              <NotificationBell key={user._id} notify={handleNewMessage} />
+              <NotificationBell key={user._id} {...notifications} />
               <details ref={accountMenu} className="account-menu">
                 <summary className="avatar" aria-label="Account menu">
                   <ImageWithFallback src={user.pic && mediaUrl(user.pic)} name={user.firstname || user.lastname} />
                 </summary>
                 <div>
-                  <Link href="/channel/view">My channels</Link>
-                  <Link href="/channel/create">Create channel</Link>
-                  <label>
-                    Profile picture
-                    <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploadingPicture}
+                  <div className="account-menu-profile">
+                    <span className="avatar"><ImageWithFallback src={user.pic && mediaUrl(user.pic)} name={user.firstname || user.lastname} /></span>
+                    <div>
+                      <strong>{[user.firstname, user.lastname].filter(Boolean).join(" ")}</strong>
+                      <button type="button" disabled={uploadingPicture} onClick={() => profilePicture.current?.click()}>
+                        {uploadingPicture ? "Updating photo" : "Change photo"}
+                      </button>
+                    </div>
+                    <input ref={profilePicture} hidden type="file" accept="image/jpeg,image/png,image/webp,image/avif"
                       onChange={(event) => {
                         const file = event.currentTarget.files?.[0];
                         event.currentTarget.value = "";
                         if (file) void changePicture(file);
                       }} />
-                  </label>
+                  </div>
+                  <Link href="/channel/view">My channels</Link>
+                  <Link href="/channel/create">Create channel</Link>
                   <button onClick={signOut}>Sign out</button>
                 </div>
               </details>
@@ -409,6 +423,43 @@ export default function App({ children }: { children: ReactNode }) {
               </Link>
             )}
           </nav>
+          {signedIn && (
+            <nav className="subscription-nav" aria-label="Subscriptions">
+              <button type="button" className="subscription-toggle" aria-label="Subscriptions"
+                aria-controls={subscriptionListId} aria-expanded={!compactSidebar && subscriptionsOpen}
+                title={compactSidebar ? "Subscriptions" : undefined}
+                onClick={() => {
+                  if (compactSidebar) {
+                    setNavOverride({ path: pathname, open: true });
+                    setSubscriptionsOpen(true);
+                  } else {
+                    setSubscriptionsOpen((current) => !current);
+                  }
+                }}>
+                <ListVideo size={20} aria-hidden="true" />
+                <span>Subscriptions</span>
+                <ChevronDown className="subscription-chevron" size={16} aria-hidden="true" />
+              </button>
+              <div className="subscription-list" id={subscriptionListId} hidden={compactSidebar || !subscriptionsOpen}>
+                {subscriptions.map((channel) => {
+                  const href = "/channel/" + encodeURIComponent(channel.channelHandler);
+                  return <Link key={channel._id} href={href}
+                    aria-current={pathname === href || pathname === "/channel/" + channel.channelHandler ? "page" : undefined}
+                    aria-label={channel.unread ? channel.channelName + ", new posts" : channel.channelName}
+                    onClick={() => {
+                      if (channel.unread) void notifications.markRead({ channelId: channel._id });
+                      if (!desktop) closeDrawer();
+                    }}>
+                    <span className="subscription-avatar"><ImageWithFallback
+                      src={channel.channelPicture && mediaUrl(channel.channelPicture)} name={channel.channelName} /></span>
+                    <span className="subscription-name">{channel.channelName}</span>
+                    {channel.unread && <i className="subscription-dot" aria-hidden="true" />}
+                  </Link>;
+                })}
+                {!subscriptions.length && <p>{notifications.error ? "Unable to load subscriptions." : notifications.inbox ? "No subscriptions yet." : "Loading subscriptions"}</p>}
+              </div>
+            </nav>
+          )}
         </aside>
         <main className="app-content" inert={drawerOpen}>
           {showCategory && pathname === "/" && categories.length > 0 && (

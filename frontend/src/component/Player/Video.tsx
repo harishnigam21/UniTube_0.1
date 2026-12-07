@@ -48,6 +48,7 @@ export default function Video({ video: VideoInfo, comments, recommendations }: {
           />
           <VideoDescription
             views={viewUpdate?.id === VideoInfo._id ? viewUpdate.views : VideoInfo.views}
+            createdAt={VideoInfo.createdAt}
             postedAt={VideoInfo.postedAt}
             description={VideoInfo.description}
             details={VideoInfo.details}

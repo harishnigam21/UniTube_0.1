@@ -34,6 +34,12 @@ export function accessCookieOptions(request: Request, token?: string) {
 export function sameOrigin(request: Request) {
   const site = request.headers.get("sec-fetch-site");
   const origin = request.headers.get("origin");
-  return (!site || site === "same-origin" || site === "none") &&
-    (!origin || origin === new URL(request.url).origin);
+  if (site && site !== "same-origin" && site !== "none") return false;
+  if (!origin) return true;
+
+  const url = new URL(request.url);
+  if (origin === url.origin) return true;
+  // Next.js can canonicalize the request URL host independently of the browser origin.
+  const host = request.headers.get("host");
+  return site === "same-origin" && Boolean(host) && origin === url.protocol + "//" + host;
 }

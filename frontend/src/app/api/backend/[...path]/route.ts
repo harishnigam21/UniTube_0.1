@@ -18,6 +18,7 @@ async function forward(request: Request, { params }: Context) {
   }
   const streaming = path.length === 2 && path[0] === "notifications" && path[1] === "events";
   const forwarded = new Headers();
+  if (streaming) forwarded.set("Accept", "text/event-stream");
   const contentType = request.headers.get("content-type");
   if (contentType) forwarded.set("Content-Type", contentType);
   const token = await getAccessToken();
@@ -34,6 +35,12 @@ async function forward(request: Request, { params }: Context) {
       signal: streaming ? request.signal : AbortSignal.timeout(contentType?.includes("multipart/form-data") ? 600_000 : 25_000),
     };
     const response = await fetch(internalBackend + "/" + path.map(encodeURIComponent).join("/") + new URL(request.url).search, options);
+    if (path[0] === "notifications" && response.status === 404) {
+      await response.body?.cancel();
+      return Response.json({ code: "NOTIFICATIONS_UNAVAILABLE", message: "Notifications are temporarily unavailable." }, {
+        status: 503, headers: { ...headers, "Retry-After": "60" },
+      });
+    }
     const outgoing = new Headers(headers);
     for (const name of ["content-type", "retry-after", "allow", "x-accel-buffering", "cache-control"]) {
       const value = response.headers.get(name);

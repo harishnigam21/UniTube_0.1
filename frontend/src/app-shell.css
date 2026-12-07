@@ -570,8 +570,9 @@ body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5
 .notifications > .icon-button { position: relative; }
 .notification-count { position: absolute; top: 0; right: -.2rem; min-width: 1.05rem; padding: .08rem .25rem; border: 1px solid var(--shell-panel); border-radius: 999px; background: #c71536; color: white; font-size: .65rem; font-weight: 750; line-height: 1.35; text-align: center; }
 .notifications-panel { position: absolute; z-index: 2; top: calc(100% + .65rem); right: -2.8rem; width: min(23rem, calc(100vw - 2rem)); padding: .8rem; border: 1px solid var(--shell-line); border-radius: 12px; background: var(--shell-panel); box-shadow: 0 10px 24px #0002; }
-.notifications-heading { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .65rem; }
+.notifications-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .65rem; }
 .notifications-heading h2 { font-size: 1rem; font-weight: 700; }
+.notification-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .notifications-heading button { color: var(--shell-accent); font-size: var(--ui-meta); }
 .notifications-panel > p { padding: .6rem .45rem; color: var(--shell-muted); font-size: var(--ui-label); }
 .notifications-panel ul { display: grid; gap: .25rem; max-height: min(25rem, 55dvh); overflow-y: auto; }
@@ -579,3 +580,27 @@ body { font-family: var(--app-font); font-size: var(--ui-body); line-height: 1.5
 .notification-details { display: grid; gap: .22rem; }
 .notifications-panel li a[data-unread="true"], .notifications-panel li a:hover { background: var(--shell-tint); }
 .notification-details > :is(span, time) { color: var(--shell-muted); font-size: var(--ui-meta); }
+
+.app-nav { overflow-y: auto; overflow-x: hidden; }
+.app-nav .subscription-nav { border-top: 1px solid var(--shell-line); padding-top: .7rem; }
+.subscription-toggle { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: .65rem .8rem; border-radius: 8px; text-align: start; font-size: var(--ui-label); font-weight: 650; }
+.subscription-toggle:hover { background: var(--shell-tint); }
+.subscription-toggle svg { flex: none; }
+.subscription-chevron { margin-inline-start: auto; }
+.subscription-toggle[aria-expanded="true"] .subscription-chevron { transform: rotate(180deg); }
+.subscription-list:not([hidden]) { display: grid; gap: .25rem; }
+.subscription-list > p { padding: .5rem .8rem; color: var(--shell-muted); font-size: var(--ui-label); }
+.app-nav .subscription-avatar { display: grid; flex: none; width: 22px; height: 22px; place-items: center; overflow: hidden; border-radius: 50%; }
+.subscription-avatar :is(img, .image-initial) { width: 100%; height: 100%; object-fit: cover; }
+.app-nav .subscription-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.subscription-dot { margin-inline-start: auto; flex: none; width: .45rem; height: .45rem; border-radius: 50%; background: #3b82f6; }
+@media (min-width: 900px) {
+  .app-body[data-nav-compact="true"] .subscription-toggle { width: fit-content; }
+  .app-body[data-nav-compact="true"] .subscription-toggle > :is(span, .subscription-chevron) { display: none; }
+}
+.account-menu > div { min-width: 190px; }
+.account-menu-profile { display: flex; align-items: center; gap: .6rem; padding: .45rem .55rem .65rem; margin-bottom: .25rem; border-bottom: 1px solid var(--shell-line); }
+.account-menu-profile strong { display: block; font-size: var(--ui-label); }
+.account-menu .account-menu-profile button { width: auto; padding: .25rem 0; color: var(--shell-accent); font-size: var(--ui-meta); }
+.media-player-short .media-volume { position: relative; }
+.media-player-short .media-volume-slider { position: absolute; top: 50%; left: calc(100% + .3rem); transform: translateY(-50%); width: clamp(3.5rem, 20cqw, 6rem); padding-inline: .45rem; border-radius: 999px; background: #181818d9; }

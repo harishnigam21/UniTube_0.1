@@ -16,7 +16,10 @@ export default function usePlaybackView(
 
     const endpoint = "post/" + encodeURIComponent(postId) + "/view";
     const playbackId = Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, "0")).join("");
-    const start = () => apiRequest<{ ticket: string }>(endpoint + "/start", "POST", { playbackId });
+    async function start() {
+      const result = await apiRequest<{ ticket: string; eligibleInMs?: number }>(endpoint + "/start", "POST", { playbackId });
+      return result.success ? { ticket: result.data.ticket, claimAfter: performance.now() + (result.data.eligibleInMs ?? minimumViewMs) } : null;
+    }
     const claim = (ticket: string) => apiRequest<{ views: number }>(endpoint, "POST", { ticket });
     let ticketRequest: ReturnType<typeof start> | undefined;
     let mounted = true;
@@ -25,23 +28,27 @@ export default function usePlaybackView(
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     async function record() {
-      let ticket = await ticketRequest;
-      if (!ticket?.success) ticket = await start();
-      if (!ticket.success) return;
+      async function submit(ticket: NonNullable<Awaited<ReturnType<typeof start>>>) {
+        const wait = ticket.claimAfter - performance.now();
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, Math.ceil(wait)));
+        return claim(ticket.ticket);
+      }
 
-      let result = await claim(ticket.data.ticket);
+      let ticket = await ticketRequest ?? await start();
+      if (!ticket) return;
+      let result = await submit(ticket);
       if (result.code === "VIEW_TICKET_EXPIRED") {
         ticket = await start();
-        if (!ticket.success) return;
-        result = await claim(ticket.data.ticket);
+        if (!ticket) return;
+        result = await submit(ticket);
       }
       if (result.success === false && result.code === "VIEW_TOO_EARLY") {
         // The server clock may reach five seconds slightly later than playback.
         const retryAfter = Math.min(minimumViewMs, Math.max(0, result.data?.retryAfterMs ?? minimumViewMs));
         await new Promise((resolve) => setTimeout(resolve, retryAfter));
-        result = await claim(ticket.data.ticket);
+        result = await claim(ticket.ticket);
       }
-      if (!result.success && result.status >= 500) result = await claim(ticket.data.ticket);
+      if (!result.success && result.status >= 500) result = await claim(ticket.ticket);
       if (result.success && mounted) notify(result.data.views);
     }
 

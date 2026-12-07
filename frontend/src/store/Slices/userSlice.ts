@@ -12,6 +12,12 @@ const userSlice = createSlice({
     updatePicture: (state, action: PayloadAction<string>) => {
       state.userInfo.pic = action.payload;
     },
+    setChannelSubscription: (state, action: PayloadAction<{ id: string; active: boolean }>) => {
+      const { id, active } = action.payload;
+      const subscriptions = state.userInfo.subscription;
+      if (active && !subscriptions.includes(id)) subscriptions.push(id);
+      if (!active) state.userInfo.subscription = subscriptions.filter((item) => item !== id);
+    },
     updateChannel: (state, action: PayloadAction<{ id: string }>) => {
       state.userInfo.channels.push(action.payload.id);
     },
@@ -25,5 +31,5 @@ const userSlice = createSlice({
   },
 });
 
-export const { newUser, updatePicture, updateChannel, deleteChannelID, changeLoginStatus } = userSlice.actions;
+export const { newUser, updatePicture, setChannelSubscription, updateChannel, deleteChannelID, changeLoginStatus } = userSlice.actions;
 export default userSlice.reducer;

@@ -1,13 +1,16 @@
+import RelativeTime from "@/component/common/RelativeTime";
 import { useState } from "react";
 import { millifyNum } from "../../utils/millify";
 
 export default function VideoDescription({
   views,
+  createdAt,
   postedAt,
   description,
   details,
 }: {
   views: number;
+  createdAt?: string;
   postedAt: string;
   description: string;
   details?: Record<string, string>;
@@ -18,7 +21,7 @@ export default function VideoDescription({
     <article className="watch-description flex flex-col gap-2 rounded-xl p-3">
       <p className="font-medium flex gap-2">
         <span>{millifyNum(views)} views</span>
-        <span>{postedAt?.slice(0, 10)}</span>
+        <RelativeTime timestamp={createdAt} fallback={postedAt} />
       </p>
       {/* description */}
       <div>
