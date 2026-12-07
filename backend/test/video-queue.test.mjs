@@ -30,7 +30,7 @@ test("Redis video upload publishes once and delivers an authenticated update", {
     lean: async () => ({ _id: id, email: "fixture@example.com", firstname: "Test", lastname: "User", refreshToken: "session" }),
   }));
   t.mock.method(Channel, "exists", async () => ({ _id: id }));
-  t.mock.method(Channel, "updateOne", async () => ({ matchedCount: 1 }));
+  t.mock.method(Channel, "findOneAndUpdate", () => ({ select() { return this; }, async lean() { return { subscribers: [], channelName: "Test" }; } }));
   t.mock.method(mongoose, "startSession", async () => ({
     withTransaction: async (operation) => operation(),
     endSession: async () => {},

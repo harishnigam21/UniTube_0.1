@@ -4,7 +4,7 @@ import { internalBackend, sameOrigin } from "@/server/authConfig";
 const endpoints = new Set([
   "register", "forgot_password", "posts", "post", "create_post", "post-jobs",
   "comment", "clike", "cdislike", "like", "dislike", "channel", "my_channels",
-  "create_channel", "delete_channel", "update_channel", "new_subscriber", "validatehandler", "media", "profile",
+  "create_channel", "delete_channel", "update_channel", "notifications", "new_subscriber", "validatehandler", "media", "profile",
 ]);
 
 type Context = { params: Promise<{ path: string[] }> };
@@ -16,6 +16,7 @@ async function forward(request: Request, { params }: Context) {
   if (!endpoints.has(path[0]) || path.some((segment) => !segment || segment === "." || segment === ".." || /[\/\\]/.test(segment))) {
     return Response.json({ message: "API route not found." }, { status: 404, headers });
   }
+  const streaming = path.length === 2 && path[0] === "notifications" && path[1] === "events";
   const forwarded = new Headers();
   const contentType = request.headers.get("content-type");
   if (contentType) forwarded.set("Content-Type", contentType);
@@ -30,11 +31,11 @@ async function forward(request: Request, { params }: Context) {
       ...(request.body ? { body: request.body, duplex: "half" as const } : {}),
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(contentType?.includes("multipart/form-data") ? 600_000 : 25_000),
+      signal: streaming ? request.signal : AbortSignal.timeout(contentType?.includes("multipart/form-data") ? 600_000 : 25_000),
     };
     const response = await fetch(internalBackend + "/" + path.map(encodeURIComponent).join("/") + new URL(request.url).search, options);
     const outgoing = new Headers(headers);
-    for (const name of ["content-type", "retry-after", "allow"]) {
+    for (const name of ["content-type", "retry-after", "allow", "x-accel-buffering", "cache-control"]) {
       const value = response.headers.get(name);
       if (value) outgoing.set(name, value);
     }

@@ -1,4 +1,5 @@
 import type { ClientSession, Types } from "mongoose";
+import Notification from "../models/Notification.js";
 import Comment from "../models/Comment.js";
 import CommentLike from "../models/CommentLike.js";
 import CommentDislike from "../models/CommentDislike.js";
@@ -22,4 +23,5 @@ export async function deletePostRelated(ids: Types.ObjectId[], session: ClientSe
   await PostLike.deleteMany(filter, { session });
   await PostDislike.deleteMany(filter, { session });
   await PostView.deleteMany(filter, { session });
+  await Notification.deleteMany(filter, { session });
 }

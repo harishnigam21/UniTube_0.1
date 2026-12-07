@@ -6,4 +6,9 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 .env.local
-backend/.demo-batch/
+# Local render and browser smoke-test scratch files
+/backend/.demo-batch/
+/backend/.genshin-guide/
+/backend/.notification-demo/
+/backend/.notification-retest/
+/frontend/.*-smoke.mjs

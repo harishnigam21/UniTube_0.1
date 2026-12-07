@@ -4,6 +4,7 @@ import useMediaUpload from "@/hooks/useMediaUpload";
 import UploadProgress from "@/component/common/UploadProgress";
 
 import Link from "next/link";
+import NotificationBell from "@/component/common/NotificationBell";
 import Brand from "@/component/common/Brand";
 import CategoryBar from "@/component/common/CategoryBar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -332,6 +333,7 @@ export default function App({ children }: { children: ReactNode }) {
                 <Plus size={19} />
                 <span>Create</span>
               </Link>
+              <NotificationBell key={user._id} notify={handleNewMessage} />
               <details ref={accountMenu} className="account-menu">
                 <summary className="avatar" aria-label="Account menu">
                   <ImageWithFallback src={user.pic && mediaUrl(user.pic)} name={user.firstname || user.lastname} />
