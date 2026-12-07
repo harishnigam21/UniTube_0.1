@@ -7,7 +7,7 @@ function applyThumbnailTint(image: HTMLImageElement | null) {
 
   const card = image.closest<HTMLElement>(".thumbnail-tint");
   if (!card) return;
-  card.style.removeProperty("--card-color");
+  clearThumbnailTint(card);
 
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = sampleSize;
@@ -25,7 +25,7 @@ function applyThumbnailTint(image: HTMLImageElement | null) {
 
       // Weight vivid colors more heavily so shadows and white borders contribute less.
       const chroma = Math.max(red, green, blue) - Math.min(red, green, blue);
-      const weight = (alpha / 255) * (0.2 + chroma / 100);
+      const weight = (alpha / 255) * (0.08 + chroma / 75);
       const key = (red >> 6) * 16 + (green >> 6) * 4 + (blue >> 6);
       const group = groups.get(key) ?? { red: 0, green: 0, blue: 0, weight: 0 };
       group.red += red * weight;
@@ -39,13 +39,19 @@ function applyThumbnailTint(image: HTMLImageElement | null) {
     if (!dominant) return;
     const color = [dominant.red, dominant.green, dominant.blue].map((channel) => Math.round(channel / dominant.weight));
     card.style.setProperty("--card-color", "rgb(" + color.join(" ") + ")");
+    card.style.setProperty("--card-tint-strength", "42%");
   } catch {
     // Images without cross-origin pixel access use the neutral hover tint.
   }
 }
 
+export function clearThumbnailTint(card: HTMLElement | null | undefined) {
+  card?.style.removeProperty("--card-color");
+  card?.style.removeProperty("--card-tint-strength");
+}
+
 export const thumbnailTintProps: Pick<ComponentProps<"img">, "ref" | "onLoad" | "onError"> = {
   ref: applyThumbnailTint,
   onLoad: (event) => applyThumbnailTint(event.currentTarget),
-  onError: (event) => event.currentTarget.closest<HTMLElement>(".thumbnail-tint")?.style.removeProperty("--card-color"),
+  onError: (event) => clearThumbnailTint(event.currentTarget.closest<HTMLElement>(".thumbnail-tint")),
 };
