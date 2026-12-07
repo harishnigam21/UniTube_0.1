@@ -1,66 +1,34 @@
-import { formatInTimeZone } from "date-fns-tz";
-import {
-  parse,
-  differenceInSeconds,
-  differenceInMinutes,
-  differenceInHours,
-  differenceInDays,
-  differenceInWeeks,
-  differenceInMonths,
-  differenceInYears,
-  addDays,
-} from "date-fns";
-export const getDaysBetween = (dateString: string) => {
-  const formatPattern = "dd-MM-yyyy_HH:mm:ss";
-  const parsedDate = parse(dateString, formatPattern, new Date());
-  const now = new Date();
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { addDays, differenceInMonths, differenceInYears } from "date-fns";
 
-  // Calculating all possible differences
-  const seconds = differenceInSeconds(now, parsedDate);
-  const minutes = differenceInMinutes(now, parsedDate);
-  const hours = differenceInHours(now, parsedDate);
-  const days = differenceInDays(now, parsedDate);
-  const weeks = differenceInWeeks(now, parsedDate);
-  const months = differenceInMonths(now, parsedDate);
-  const years = differenceInYears(now, parsedDate);
+const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
+const formatter = new Intl.RelativeTimeFormat("en");
 
-  // 1. Years
-  if (years >= 1) {
-    return `${years} year${years > 1 ? "s" : ""} ago`;
-  }
+export function parsePublishedTime(value?: string | null): number | null {
+  if (!value) return null;
+  const legacy = /^(\d{2})-(\d{2})-(\d{4})_(\d{2}:\d{2}:\d{2})$/.exec(value);
+  // Older posts stored a wall-clock time in Asia/Kolkata without an offset.
+  const time = legacy
+    ? fromZonedTime(`${legacy[3]}-${legacy[2]}-${legacy[1]}T${legacy[4]}`, "Asia/Kolkata").getTime()
+    : Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
 
-  // 2. Months
-  if (months >= 1) {
-    return `${months} month${months > 1 ? "s" : ""} ago`;
-  }
+export function relativeTimeLabel(time: number, now: number): string {
+  const elapsed = now - time;
+  if (elapsed < minute) return "Just now";
+  if (elapsed < hour) return formatter.format(-Math.floor(elapsed / minute), "minute");
+  if (elapsed < day) return formatter.format(-Math.floor(elapsed / hour), "hour");
+  if (elapsed < 7 * day) return formatter.format(-Math.floor(elapsed / day), "day");
+  const years = differenceInYears(now, time);
+  if (years > 0) return formatter.format(-years, "year");
+  const months = differenceInMonths(now, time);
+  if (months > 0) return formatter.format(-months, "month");
+  return formatter.format(-Math.floor(elapsed / (7 * day)), "week");
+}
 
-  // 3. Weeks
-  if (weeks >= 1) {
-    return `${weeks} week${weeks > 1 ? "s" : ""} ago`;
-  }
-
-  // 4. Days
-  if (days >= 1) {
-    return `${days} day${days > 1 ? "s" : ""} ago`;
-  }
-
-  // 5. Hours
-  if (hours >= 1) {
-    return `${hours} hour${hours > 1 ? "s" : ""} ago`;
-  }
-
-  // 6. Minutes
-  if (minutes >= 1) {
-    return `${minutes} minute${minutes > 1 ? "s" : ""} ago`;
-  }
-
-  // 7. Seconds or "Just now"
-  if (seconds >= 10) {
-    return `${seconds} second${seconds > 1 ? "s" : ""} ago`;
-  }
-
-  return "Just now";
-};
 export const getNextDate = (daysToAdd = 0) => {
   const now = new Date();
   const futureDate = addDays(now, daysToAdd);

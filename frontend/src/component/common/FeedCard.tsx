@@ -5,7 +5,7 @@ import { brand } from "@/brand";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import type { VideoSummary } from "@/types";
 import ImageWithFallback from "./ImageWithFallback";
-import { getDaysBetween } from "@/utils/getDate";
+import RelativeTime from "@/component/common/RelativeTime";
 import { millifyNum } from "@/utils/millify";
 
 export default function FeedCard({ video }: { video: VideoSummary }) {
@@ -34,9 +34,7 @@ export default function FeedCard({ video }: { video: VideoSummary }) {
             <p>
               {millifyNum(video.views ?? 0)} views{" "}
               <span aria-hidden="true">·</span>{" "}
-              <span suppressHydrationWarning>
-                {getDaysBetween(video.postedAt)}
-              </span>
+              <RelativeTime timestamp={video.createdAt} fallback={video.postedAt} />
             </p>
           </div>
         </div>

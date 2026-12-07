@@ -1,6 +1,6 @@
 import type { CommentData } from "@/types";
 import { useRef, useState } from "react";
-import { getDaysBetween } from "../../utils/getDate";
+import RelativeTime from "@/component/common/RelativeTime";
 import { FaChevronDown } from "react-icons/fa";
 import PostComment from "./PostComment";
 import { useAppDispatch as useDispatch } from "@/store/hooks";
@@ -124,9 +124,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
             <span className="font-medium">
               {comm.isOwner ? "You" : [comm.user_id.firstname, comm.user_id.lastname].filter(Boolean).join(" ")}
             </span>
-            <span className="text-txlight">
-              {getDaysBetween(comm.postedAt)}
-            </span>
+            <span className="text-txlight"><RelativeTime timestamp={comm.createdAt} fallback={comm.postedAt} /></span>
           </div>
           <ActionMenu label="Comment actions" placement="below" actions={comm.isOwner ? [
             { label: "Edit", icon: <MdOutlineModeEdit />, onClick: () => setShowUpdateSection(true) },

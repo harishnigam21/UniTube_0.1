@@ -2,7 +2,7 @@ import type { VideoSummary } from "@/types";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
 import ActionMenu from "@/component/common/ActionMenu";
-import { getDaysBetween } from "../../utils/getDate";
+import RelativeTime from "@/component/common/RelativeTime";
 import { millifyNum } from "../../utils/millify";
 import { Link } from "@/navigation";
 import { memo, useState } from "react";
@@ -61,7 +61,7 @@ const Video = memo(function Video({ vid, type, handleNewMessage }: { vid: VideoS
           <small className="text-txlight flex gap-2 flex-nowrap items-center whitespace-nowrap">
             <span>{millifyNum(vid.views)} views</span>
             <span>.</span> {/** //TODO : align it center **/}
-            <span>{getDaysBetween(vid.postedAt)}</span>
+            <RelativeTime timestamp={vid.createdAt} fallback={vid.postedAt} />
           </small>
         </div>
         {login && type === "channel" && selectedChannel?.isOwner && (

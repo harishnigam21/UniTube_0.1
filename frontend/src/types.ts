@@ -15,6 +15,7 @@ export interface VideoSummary {
   category: string;
   views: number;
   postedAt: string;
+  createdAt?: string;
   duration: string;
   tags?: string[];
   details?: Record<string, string>;
@@ -33,6 +34,7 @@ export interface CommentData {
   parent_id?: string | null;
   commentText: string;
   postedAt: string;
+  createdAt?: string;
   likes?: number;
   isLiked?: boolean;
   isDisliked?: boolean;
