@@ -43,6 +43,7 @@ export const postLike = async (req: Request, res: Response) => {
           { $inc: { dislikes: -1 } },
           { session }
         );
+        await notifyCreator("dislike_removed", req.user.id, findPost, session);
       }
 
       await notifyCreator("like", req.user.id, findPost, session);
@@ -63,6 +64,7 @@ export const postLike = async (req: Request, res: Response) => {
       { $inc: { likes: -1 } },
       { session, new: true, runValidators: true }
     );
+    await notifyCreator("like_removed", req.user.id, findPost, session);
     await session.commitTransaction();
     console.log(`${req.user.id} takes its like back from post:${findPost.id}`);
     return res.status(200).json({
@@ -112,6 +114,7 @@ export const postDislike = async (req: Request, res: Response) => {
           { $inc: { likes: -1 } },
           { session }
         );
+        await notifyCreator("like_removed", req.user.id, findPost, session);
       }
       const updatedPost = await Post.findByIdAndUpdate(
         findPost.id,
@@ -136,6 +139,7 @@ export const postDislike = async (req: Request, res: Response) => {
       { $inc: { dislikes: -1 } },
       { session, new: true, runValidators: true }
     );
+    await notifyCreator("dislike_removed", req.user.id, findPost, session);
     await session.commitTransaction();
     console.log(
       `${req.user.id} take back its dislike from post:${findPost.id}`

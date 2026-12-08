@@ -1,10 +1,15 @@
-export type CreatorEventKind = "subscribe" | "like" | "dislike" | "comment";
+export type CreatorEventKind = "subscribe" | "like" | "dislike" | "comment" |
+  "unsubscribe" | "like_removed" | "dislike_removed" | "comment_deleted";
 
 export const creatorEventLabel: Record<CreatorEventKind, string> = {
   subscribe: "New subscriber",
   like: "New like",
   dislike: "New dislike",
   comment: "New comment",
+  unsubscribe: "Unsubscribed",
+  like_removed: "Like removed",
+  dislike_removed: "Dislike removed",
+  comment_deleted: "Comment deleted",
 };
 
 export function creatorEventLink(event: { post_id?: string; postType?: string; channel_id?: string }) {
@@ -32,8 +37,10 @@ export interface CreatorDashboard {
   channels: CreatorChannel[];
   overview: {
     channel: CreatorChannel;
+    posts: Array<{ _id: string; title: string; type: string }>;
+    filters: { post: string; type: string; customRange: boolean };
     totals: Record<"views" | "likes" | "dislikes" | "comments" | "posts", number>;
-    daily: Array<Record<"subscribers" | "likes" | "dislikes" | "comments", number> & { date: string }>;
+    daily: Array<Record<"subscribers" | "unsubscribes" | "likes" | "dislikes" | "comments", number> & { date: string }>;
     activity: CreatorActivity[];
   } | null;
 }

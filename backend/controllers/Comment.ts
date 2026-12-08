@@ -204,6 +204,8 @@ export const deleteComment = async (req: Request, res: Response) => {
         }
       }
       await deleteCommentRecords(ids, session);
+      const post = await Post.findById(root.post_id).select("channel_id title type").session(session).lean();
+      if (post) await notifyCreator("comment_deleted", req.user.id, post, session);
       return true;
     });
     if (!deleted) return res.status(404).json({ message: "Comment no longer exists." });

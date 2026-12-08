@@ -11,7 +11,7 @@ import User from "../dist/models/User.js";
 
 test("creator dashboard scopes data to owned channels and fills missing days", async (t) => {
   process.env.ACCESS_TOKEN_KEY = "creator-dashboard-test";
-  const [owner, channel, outsider] = Array.from({ length: 3 }, () => new mongoose.Types.ObjectId());
+  const [owner, channel, outsider, video] = Array.from({ length: 4 }, () => new mongoose.Types.ObjectId());
   const headers = {
     Authorization: "Bearer " + jwt.sign({ id: String(owner), session: "creator-session" }, process.env.ACCESS_TOKEN_KEY),
   };
@@ -23,8 +23,15 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
     assert.deepEqual(scope.$match, { user_id: owner });
     return [{ _id: channel, channelName: "Demo", subscribers: 7 }];
   });
+  t.mock.method(Post, "find", (scope) => {
+    assert.deepEqual(scope, { channel_id: channel });
+    return {
+      select() { return this; }, sort() { return this; },
+      async lean() { return [{ _id: video, type: "video", title: "Demo video" }]; },
+    };
+  });
   const posts = t.mock.method(Post, "aggregate", async ([scope, , stage]) => {
-    assert.deepEqual(scope.$match, { channel_id: channel });
+    assert.deepEqual(scope.$match.channel_id, channel);
     return stage.$group ? [{ views: 10, likes: 0, dislikes: 0, comments: 0, posts: 1 }] : [];
   });
   t.mock.method(Notification, "aggregate", async ([scope]) => {
@@ -32,7 +39,7 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
     assert.deepEqual(scope.$match.channel_id, channel);
     return [];
   });
-  t.mock.method(Notification, "find", () => ({
+  const activities = t.mock.method(Notification, "find", () => ({
     select() { return this; }, sort() { return this; }, limit() { return this; },
     async lean() { return []; },
   }));
@@ -52,4 +59,20 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
   assert.equal(overview.totals.views, 10);
   assert.equal(overview.daily.length, 14);
   assert.equal(overview.daily.at(-1).subscribers, 0);
+
+  assert.equal((await fetch(endpoint + "?post=" + outsider, { headers })).status, 404);
+  assert.equal((await fetch(endpoint + "?from=2025-02-30&to=2025-03-03", { headers })).status, 422);
+  assert.equal((await fetch(endpoint + "?from=2025-01-01&to=2025-04-01", { headers })).status, 422);
+  const filtered = await fetch(endpoint + "?type=video&post=" + video + "&from=2025-02-01&to=2025-02-03", { headers });
+  assert.equal(filtered.status, 200);
+  const data = (await filtered.json()).overview;
+  assert.deepEqual(data.daily.map((item) => item.date), ["2025-02-01", "2025-02-02", "2025-02-03"]);
+  assert.equal(data.filters.post, String(video));
+  assert.equal(data.filters.type, "video");
+  assert.deepEqual(posts.mock.calls.at(-1).arguments[0][0].$match, { channel_id: channel, _id: video, type: "video" });
+  const activityFilter = activities.mock.calls.at(-1).arguments[0];
+  assert.deepEqual(activityFilter.post_id, video);
+  assert.equal(activityFilter.postType, "video");
+  assert.deepEqual(activityFilter.createdAt, { $gte: new Date("2025-02-01"), $lt: new Date("2025-02-04") });
+  assert.ok(activityFilter.kind.$in.includes("comment_deleted"));
 });

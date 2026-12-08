@@ -98,4 +98,13 @@ test("publishing notifies each subscriber once and sends live events only to the
   const event = Buffer.from((await other.read()).value).toString();
   assert.match(event, new RegExp(String(outsider)));
   assert.doesNotMatch(event, new RegExp(String(post)));
+
+  for (const kind of ["like_removed", "dislike_removed", "unsubscribe", "comment_deleted"]) {
+    events.emit("change", {
+      operationType: "insert", documentKey: { _id: post }, fullDocument: { recipient: subscriber, kind },
+    });
+    const update = Buffer.from((await target.read()).value).toString();
+    assert.match(update, /event: creator-update/);
+    assert.doesNotMatch(update, /event: notification/);
+  }
 });

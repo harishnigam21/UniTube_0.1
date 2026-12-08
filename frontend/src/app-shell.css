@@ -1071,13 +1071,15 @@ body {
 .studio-note {
   color: var(--shell-muted);
   margin-top: 0.35rem;
+  margin-bottom: 0.35rem;
   font-size: var(--ui-label);
 }
 .studio-empty {
   display: grid;
   gap: 1rem;
 }
-.studio-heading select {
+.studio-heading select,
+.studio-filters :is(select, input) {
   min-height: 42px;
   max-width: 100%;
   border: 1px solid var(--shell-line);
@@ -1085,6 +1087,34 @@ body {
   padding: 0.5rem 0.75rem;
   background: var(--shell-panel);
   color: var(--shell-ink);
+}
+.studio-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+.studio-filters label {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+  font-size: var(--ui-label);
+}
+.studio-filters :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+.studio-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: end;
+}
+.studio-filters [role="alert"] {
+  grid-column: 1 / -1;
+}
+.studio-chart-scroll {
+  overflow-x: auto;
 }
 .studio-metrics,
 .studio-panels {
@@ -1107,7 +1137,6 @@ body {
 }
 .studio-chart {
   display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
   gap: clamp(0.15rem, 0.7vw, 0.55rem);
   margin: 1.5rem 0 0.75rem;
 }
@@ -2069,10 +2098,9 @@ body {
 .shorts-frame {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(4.5rem, 1fr) min(
-      calc(var(--short-height) * 9 / 16),
-      65%
-    ) minmax(4.5rem, 1fr);
+  grid-template-columns:
+    minmax(4.5rem, 1fr) min(calc(var(--short-height) * 9 / 16), 65%)
+    minmax(4.5rem, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 0.55rem;
   height: 100%;

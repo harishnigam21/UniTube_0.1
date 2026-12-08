@@ -1,10 +1,16 @@
 import mongoose from "mongoose";
 
+export const creatorRemovalKinds = ["unsubscribe", "like_removed", "dislike_removed", "comment_deleted"] as const;
+export const creatorActivityKinds = ["subscribe", "like", "dislike", "comment", ...creatorRemovalKinds] as const;
+export type CreatorRemovalKind = typeof creatorRemovalKinds[number];
+const removalKindSet = new Set<string>(creatorRemovalKinds);
+export const isCreatorRemoval = (kind?: string) => kind !== undefined && removalKindSet.has(kind);
+
 const notificationSchema = new mongoose.Schema({
   recipient: { type: mongoose.Schema.Types.ObjectId, required: true },
   post_id: { type: mongoose.Schema.Types.ObjectId },
   channel_id: { type: mongoose.Schema.Types.ObjectId },
-  kind: { type: String, enum: ["new_post", "subscribe", "like", "dislike", "comment"], default: "new_post", required: true },
+  kind: { type: String, enum: ["new_post", ...creatorActivityKinds], default: "new_post", required: true },
   postType: { type: String },
   title: { type: String, required: true },
   channelName: { type: String, required: true },

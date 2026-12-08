@@ -262,9 +262,9 @@ export const subscriberToggle = async (req: Request, res: Response) => {
       }, { session, new: true }).select("subscribers").lean();
       if (!updated) return null;
       await User.updateOne({ _id: req.user.id }, { [operation]: { subscription: channel._id } }, { session });
-      if (status && String(channel.user_id) !== req.user.id) {
+      if (!status || String(channel.user_id) !== req.user.id) {
         await Notification.create([{
-          kind: "subscribe", recipient: channel.user_id, channel_id: channel._id,
+          kind: status ? "subscribe" : "unsubscribe", recipient: channel.user_id, channel_id: channel._id,
           title: channel.channelName, channelName: channel.channelName,
         }], { session });
       }

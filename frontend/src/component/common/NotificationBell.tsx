@@ -122,6 +122,7 @@ export function useNotificationInbox(accountId: string | undefined, subscription
     function connect() {
       stream = new EventSource("/api/backend/notifications/events");
       stream.addEventListener("ready", () => { void refresh(); });
+      stream.addEventListener("creator-update", () => setCreatorRevision((value) => value + 1));
       stream.addEventListener("notification", (event: MessageEvent) => {
         const { id }: { id: string } = JSON.parse(event.data);
         pushed.current.add(id);

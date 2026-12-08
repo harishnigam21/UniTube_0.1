@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import Channel from "../models/Channel.js";
 import User from "../models/User.js";
 import Post from "../models/Post.js";
-import Notification from "../models/Notification.js";
+import Notification, { creatorRemovalKinds, isCreatorRemoval } from "../models/Notification.js";
 import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
 
 const router = Router();
@@ -25,8 +25,9 @@ function startStream() {
 
   function deliver(change: Awaited<ReturnType<typeof stream.tryNext>>) {
     if (change?.operationType !== "insert") return;
+    const event = isCreatorRemoval(change.fullDocument.kind) ? "creator-update" : "notification";
     for (const response of clients.get(String(change.fullDocument.recipient)) ?? []) {
-      response.write("event: notification\ndata: " + JSON.stringify({ id: String(change.documentKey._id) }) + "\n\n");
+      response.write("event: " + event + "\ndata: " + JSON.stringify({ id: String(change.documentKey._id) }) + "\n\n");
     }
   }
 
@@ -81,9 +82,10 @@ router.get("/notifications/events", jwtVerifier, (req, res) => {
 
 router.get("/notifications", jwtVerifier, async (req, res) => {
   const filter = { recipient: new mongoose.Types.ObjectId(req.user.id) };
+  const inboxFilter = { ...filter, kind: { $nin: creatorRemovalKinds } };
   const [items, unreadGroups, unread, user] = await Promise.all([
     Notification.aggregate([
-      { $match: filter },
+      { $match: inboxFilter },
       { $sort: { createdAt: -1, _id: -1 } },
       { $limit: 30 },
       { $lookup: { from: Post.collection.name, localField: "post_id", foreignField: "_id", as: "post" } },
@@ -106,7 +108,7 @@ router.get("/notifications", jwtVerifier, async (req, res) => {
       { $lookup: { from: Post.collection.name, localField: "_id", foreignField: "_id", as: "post" } },
       { $group: { _id: { $ifNull: [{ $arrayElemAt: ["$post.channel_id", 0] }, null] }, count: { $sum: "$count" } } },
     ]),
-    Notification.countDocuments({ ...filter, readAt: null }),
+    Notification.countDocuments({ ...inboxFilter, readAt: null }),
     User.findById(req.user.id).select("subscription").lean(),
   ]);
   const subscriptions = await Channel.find({ _id: { $in: user?.subscription ?? [] } })
@@ -137,7 +139,7 @@ router.patch("/notifications/read", jwtVerifier, async (req, res) => {
     ids = rows.map((row) => row._id);
   }
   await Notification.updateMany({
-    ...filter, ...(id ? { _id: id } : ids ? { _id: { $in: ids } } : {}),
+    ...filter, kind: { $nin: creatorRemovalKinds }, ...(id ? { _id: id } : ids ? { _id: { $in: ids } } : {}),
   }, { $set: { readAt: new Date() } });
   res.json({ success: true });
 });
