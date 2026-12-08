@@ -42,5 +42,7 @@ export interface CreatorDashboard {
     totals: Record<"views" | "likes" | "dislikes" | "comments" | "posts", number>;
     daily: Array<Record<"subscribers" | "unsubscribes" | "likes" | "dislikes" | "comments", number> & { date: string }>;
     activity: CreatorActivity[];
+    activityPage: number;
+    moreActivity: boolean;
   } | null;
 }

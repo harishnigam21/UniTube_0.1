@@ -17,10 +17,12 @@ const activityMetrics = {
 
 const number = new Intl.NumberFormat("en-IN");
 const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+type StudioSection = "graph" | "activity" | null;
 
-function StudioFilters({ overview, pending, navigate }: {
+function StudioFilters({ overview, pending, section, navigate }: {
   overview: NonNullable<CreatorDashboard["overview"]>;
   pending: boolean;
+  section: StudioSection;
   navigate: (url: string) => void;
 }) {
   const { channel, posts, filters, daily } = overview;
@@ -31,7 +33,9 @@ function StudioFilters({ overview, pending, navigate }: {
   const last = daily[daily.length - 1].date;
   const today = new Date().toISOString().slice(0, 10);
   const types = [...new Set(posts.map((item) => item.type))].sort();
-  const base = "/studio?channel=" + encodeURIComponent(channel._id);
+  const baseParams = new URLSearchParams({ channel: channel._id });
+  if (section) baseParams.set("section", section);
+  const base = "/studio?" + baseParams.toString();
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +47,7 @@ function StudioFilters({ overview, pending, navigate }: {
       return;
     }
     setError("");
-    const params = new URLSearchParams({ channel: channel._id });
+    const params = new URLSearchParams(baseParams);
     if (type) params.set("type", type);
     if (post) params.set("post", post);
     if (filters.customRange || from !== first || to !== last) {
@@ -83,7 +87,7 @@ function StudioFilters({ overview, pending, navigate }: {
   </form>;
 }
 
-export default function Main({ dashboard }: { dashboard: CreatorDashboard }) {
+export default function Main({ dashboard, section }: { dashboard: CreatorDashboard; section: StudioSection }) {
   const { creatorRevision } = usePageContext();
   const lastRevision = useRef(creatorRevision);
   const router = useRouter();
@@ -105,7 +109,7 @@ export default function Main({ dashboard }: { dashboard: CreatorDashboard }) {
     </section>
   </div>;
 
-  const { channel, totals, daily, activity, filters } = overview;
+  const { channel, totals, daily, activity, filters, activityPage, moreActivity } = overview;
   const postScoped = Boolean(filters.post || filters.type);
   const subscriptionMetric = metric === "subscribers" || metric === "unsubscribes";
   const chartMetric = postScoped && subscriptionMetric ? "likes" : metric;
@@ -116,39 +120,57 @@ export default function Main({ dashboard }: { dashboard: CreatorDashboard }) {
   const highest = Math.max(1, ...daily.map((day) => day[chartMetric]));
   const dateStep = Math.max(1, Math.ceil(daily.length / 4));
 
+  function sectionLink(next: StudioSection, page = 1) {
+    const params = new URLSearchParams({ channel: channel._id });
+    if (filters.type) params.set("type", filters.type);
+    if (filters.post) params.set("post", filters.post);
+    if (filters.customRange) {
+      params.set("from", daily[0].date);
+      params.set("to", daily[daily.length - 1].date);
+    }
+    if (next) params.set("section", next);
+    if (next === "activity" && page > 1) params.set("activityPage", String(page));
+    return "/studio?" + params.toString();
+  }
+
   return <div className="workspace p-4" aria-busy={pending}>
     <header className="studio-heading">
       <div><h1>Creator Studio</h1><p>{channel.channelName}</p></div>
       <div className="studio-controls">
         {channels.length > 1 && <select aria-label="Channel" value={channel._id} onChange={(event) => {
-          const id = event.target.value;
-          startTransition(() => router.push("/studio?channel=" + encodeURIComponent(id)));
+          const params = new URLSearchParams({ channel: event.target.value });
+          if (section) params.set("section", section);
+          startTransition(() => router.push("/studio?" + params.toString()));
         }}>
           {channels.map((item) => <option key={item._id} value={item._id}>{item.channelName}</option>)}
         </select>}
         <button type="button" className="solid-secondary" disabled={pending}
           onClick={() => startTransition(() => router.refresh())}>{pending ? "Updating…" : "Refresh"}</button>
-        <Link href="/post/create" className="solid-primary">Create post</Link>
+        {section ? <Link href={sectionLink(null)} className="solid-secondary">Back to dashboard</Link>
+          : <Link href="/post/create" className="solid-primary">Create post</Link>}
       </div>
     </header>
     <StudioFilters key={JSON.stringify([channel._id, filters, daily[0].date, daily[daily.length - 1].date])}
-      overview={overview} pending={pending} navigate={(url) => startTransition(() => router.push(url))} />
-    <div>
+      overview={overview} pending={pending} section={section} navigate={(url) => startTransition(() => router.push(url))} />
+    {!section && <div>
     <p className="studio-note">Current totals · Date filters apply to activity. Subscribers are counted across the channel.</p>
     <dl className="studio-metrics" aria-label="Current totals">
       {metrics.map(([label, value]) => <div className="workspace-panel" key={label}>
         <dt>{label}</dt><dd>{number.format(value)}</dd>
       </div>)}
     </dl>
-    </div>
-    <div className="studio-panels">
-      <section className="workspace-panel">
+    </div>}
+    <div className={section ? "studio-panels studio-panels-expanded" : "studio-panels"}>
+      {section !== "activity" && <section className="workspace-panel">
         <div className="studio-heading">
           <div><h2>Activity</h2><p>{daily[0].date} to {daily[daily.length - 1].date} · UTC</p></div>
+          <div className="studio-controls">
           <select aria-label="Activity metric" value={chartMetric} onChange={(event) => setMetric(event.target.value as typeof metric)}>
             {Object.entries(activityMetrics).filter(([key]) => !postScoped || (key !== "subscribers" && key !== "unsubscribes"))
               .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
+          {!section && <Link className="solid-secondary" href={sectionLink("graph")}>Expand graph</Link>}
+          </div>
         </div>
         <div className="studio-chart-scroll">
         <ol className="studio-chart" style={{ gridTemplateColumns: `repeat(${daily.length}, minmax(${daily.length > 21 ? "10px" : "0"}, 1fr))` }}
@@ -170,9 +192,12 @@ export default function Main({ dashboard }: { dashboard: CreatorDashboard }) {
         </div>
         {chartMetric === "subscribers" && <p className="studio-note">Subscriber activity is tracked from the launch of Creator Studio.</p>}
         {chartMetric === "unsubscribes" && <p className="studio-note">Unsubscribes are tracked from when live removal activity was enabled.</p>}
-      </section>
-      <section className="workspace-panel">
-        <h2>Recent activity</h2>
+      </section>}
+      {section !== "graph" && <section className="workspace-panel">
+        <div className="studio-heading">
+          <h2>Recent activity</h2>
+          {!section && <Link className="solid-secondary" href={sectionLink("activity")}>Expand recent activity</Link>}
+        </div>
         {activity.length ? <ul className="studio-activity">{activity.map((event) => <li key={event._id}>
           <div>
             <strong>{creatorEventLabel[event.kind]}</strong>
@@ -180,7 +205,12 @@ export default function Main({ dashboard }: { dashboard: CreatorDashboard }) {
           </div>
           <RelativeTime timestamp={event.createdAt} />
         </li>)}</ul> : <p className="studio-note">No recent activity yet.</p>}
-      </section>
+        {section === "activity" && <nav className="studio-pagination" aria-label="Recent activity pages">
+          {activityPage > 1 && <Link className="solid-secondary" href={sectionLink("activity", activityPage - 1)}>Previous</Link>}
+          <span>Page {activityPage}</span>
+          {moreActivity && <Link className="solid-secondary" href={sectionLink("activity", activityPage + 1)}>Next</Link>}
+        </nav>}
+      </section>}
     </div>
   </div>;
 }

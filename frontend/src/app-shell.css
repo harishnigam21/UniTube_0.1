@@ -1192,8 +1192,10 @@ body {
 .studio-loading-panel {
   min-height: 14rem;
 }
+.studio-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; margin-top: 1rem; }
+.studio-panels-expanded .studio-bar-track { height: clamp(12rem, 34vh, 24rem); }
 @media (min-width: 980px) {
-  .studio-panels {
+  .studio-panels:not(.studio-panels-expanded) {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   }
 }

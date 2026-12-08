@@ -39,6 +39,22 @@ test("publishing notifies each subscriber once and sends live events only to the
     },
   };
   t.mock.method(Notification.collection, "watch", () => stream);
+  const viewEvents = new EventEmitter();
+  const closeViews = new AbortController();
+  t.mock.method(Post.collection, "watch", ([stage], options) => {
+    assert.deepEqual(stage.$match["updateDescription.updatedFields.views"], { $exists: true });
+    assert.equal(options.fullDocument, "updateLookup");
+    return {
+      async close() { closeViews.abort(); },
+      async *[Symbol.asyncIterator]() {
+        try {
+          for await (const [event] of on(viewEvents, "change", { signal: closeViews.signal })) yield event;
+        } catch (error) {
+          if (error.name !== "AbortError") throw error;
+        }
+      },
+    };
+  });
   const session = { withTransaction: async (work) => work(), endSession: async () => {} };
   t.mock.method(mongoose, "startSession", async () => session);
   let published = false;
@@ -107,4 +123,10 @@ test("publishing notifies each subscriber once and sends live events only to the
     assert.match(update, /event: creator-update/);
     assert.doesNotMatch(update, /event: notification/);
   }
+  for (let index = 0; index < 3; index++) {
+    viewEvents.emit("change", { operationType: "update", fullDocument: { user_id: subscriber } });
+  }
+  const viewUpdate = Buffer.from((await target.read()).value).toString();
+  assert.equal([...viewUpdate.matchAll(/event: creator-update/g)].length, 1);
+  assert.doesNotMatch(viewUpdate, /event: notification/);
 });

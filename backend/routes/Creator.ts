@@ -23,7 +23,12 @@ function parseDay(value: unknown) {
 }
 
 router.get("/creator/dashboard", jwtVerifier, async (req, res) => {
-  const { channel: wanted, post, type, from, to } = req.query;
+  const { channel: wanted, post, type, from, to, activityPage } = req.query;
+  const page = typeof activityPage === "string" && /^[1-9]\d*$/.test(activityPage) ? Number(activityPage) : NaN;
+  const expandedActivity = activityPage !== undefined;
+  const pageSize = expandedActivity ? 10 : 5;
+  const offset = expandedActivity ? (page - 1) * pageSize : 0;
+  if (!Number.isSafeInteger(offset)) return res.status(422).json({ message: "Select a valid activity page." });
   if ([wanted, post].some((value) => value !== undefined &&
       (typeof value !== "string" || !mongoose.isObjectIdOrHexString(value)))) {
     return res.status(422).json({ message: "Select a valid channel and post." });
@@ -103,7 +108,8 @@ router.get("/creator/dashboard", jwtVerifier, async (req, res) => {
     subscriptionsByDay("subscribe"),
     subscriptionsByDay("unsubscribe"),
     Notification.find({ ...activityFilter, ...fresh, kind: { $in: creatorActivityKinds } })
-      .select("kind title post_id postType createdAt").sort({ createdAt: -1, _id: -1 }).limit(8).lean(),
+      .select("kind title post_id postType createdAt").sort({ createdAt: -1, _id: -1 })
+      .skip(offset).limit(pageSize + Number(expandedActivity)).lean(),
   ]);
 
   const series = [subscribers, unsubscribes, likes, dislikes, comments].map((items) => new Map(items.map((item) => [item._id, item.count])));
@@ -120,7 +126,9 @@ router.get("/creator/dashboard", jwtVerifier, async (req, res) => {
       filters: { post: selected ? String(selected._id) : "", type: type ?? "", customRange },
       totals: summary[0] ?? { views: 0, likes: 0, dislikes: 0, comments: 0, posts: 0 },
       daily,
-      activity,
+      activity: activity.slice(0, pageSize),
+      activityPage: expandedActivity ? page : 1,
+      moreActivity: expandedActivity && activity.length > pageSize,
     },
   });
 });

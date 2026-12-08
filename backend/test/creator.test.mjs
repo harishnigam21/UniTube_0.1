@@ -39,10 +39,17 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
     assert.deepEqual(scope.$match.channel_id, channel);
     return [];
   });
-  const activities = t.mock.method(Notification, "find", () => ({
-    select() { return this; }, sort() { return this; }, limit() { return this; },
-    async lean() { return []; },
-  }));
+  const activities = t.mock.method(Notification, "find", () => {
+    let offset = 0;
+    let size = 0;
+    return {
+      select() { return this; }, sort() { return this; },
+      skip(value) { offset = value; return this; }, limit(value) { size = value; return this; },
+      async lean() {
+        return Array.from({ length: Math.max(0, Math.min(size, 12 - offset)) }, (_, index) => ({ _id: String(offset + index) }));
+      },
+    };
+  });
 
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -59,6 +66,17 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
   assert.equal(overview.totals.views, 10);
   assert.equal(overview.daily.length, 14);
   assert.equal(overview.daily.at(-1).subscribers, 0);
+  assert.equal(overview.activity.length, 5);
+  const firstPage = await fetch(endpoint + "?activityPage=1", { headers });
+  const firstActivity = (await firstPage.json()).overview;
+  assert.equal(firstActivity.activity.length, 10);
+  assert.equal(firstActivity.moreActivity, true);
+  const secondPage = await fetch(endpoint + "?activityPage=2", { headers });
+  const secondActivity = (await secondPage.json()).overview;
+  assert.equal(secondActivity.activityPage, 2);
+  assert.deepEqual(secondActivity.activity.map((item) => item._id), ["10", "11"]);
+  assert.equal(secondActivity.moreActivity, false);
+  assert.equal((await fetch(endpoint + "?activityPage=0", { headers })).status, 422);
 
   assert.equal((await fetch(endpoint + "?post=" + outsider, { headers })).status, 404);
   assert.equal((await fetch(endpoint + "?from=2025-02-30&to=2025-03-03", { headers })).status, 422);

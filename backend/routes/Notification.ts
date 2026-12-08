@@ -10,6 +10,40 @@ const router = Router();
 const clients = new Map<string, Set<Response>>();
 let changes: ReturnType<typeof Notification.collection.watch> | undefined;
 let streamReady = false;
+let viewChanges: ReturnType<typeof Post.collection.watch> | undefined;
+const viewOwners = new Set<string>();
+let viewFlush: ReturnType<typeof setTimeout> | undefined;
+
+function startViewStream() {
+  if (viewChanges) return;
+  const stream = Post.collection.watch([{
+    $match: { operationType: "update", "updateDescription.updatedFields.views": { $exists: true } },
+  }], { fullDocument: "updateLookup", maxAwaitTimeMS: 1000 });
+  viewChanges = stream;
+  void (async () => {
+    try {
+      for await (const change of stream) {
+        if (viewChanges !== stream) break;
+        if (change.operationType !== "update" || !change.fullDocument) continue;
+        const owner = String(change.fullDocument.user_id);
+        if (!clients.has(owner)) continue;
+        viewOwners.add(owner);
+        viewFlush ??= setTimeout(() => {
+          viewFlush = undefined;
+          for (const id of viewOwners) {
+            for (const response of clients.get(id) ?? []) response.write("event: creator-update\ndata: {}\n\n");
+          }
+          viewOwners.clear();
+        }, 1500);
+      }
+    } catch {
+      if (viewChanges === stream) console.warn("Creator view stream interrupted.");
+    } finally {
+      if (viewChanges === stream) viewChanges = undefined;
+      await stream.close().catch(() => undefined);
+    }
+  })();
+}
 
 function stopStream(stream: NonNullable<typeof changes>) {
   if (changes !== stream) return;
@@ -74,10 +108,19 @@ router.get("/notifications/events", jwtVerifier, (req, res) => {
     clearTimeout(renewal);
     listeners.delete(res);
     if (!listeners.size) clients.delete(req.user.id);
-    if (!clients.size && changes) stopStream(changes);
+    if (!clients.size) {
+      if (changes) stopStream(changes);
+      const views = viewChanges;
+      viewChanges = undefined;
+      void views?.close().catch(() => undefined);
+      clearTimeout(viewFlush);
+      viewFlush = undefined;
+      viewOwners.clear();
+    }
   });
   if (streamReady) res.write("event: ready\ndata: {}\n\n");
   else startStream();
+  startViewStream();
 });
 
 router.get("/notifications", jwtVerifier, async (req, res) => {
