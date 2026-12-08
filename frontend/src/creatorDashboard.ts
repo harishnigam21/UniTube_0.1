@@ -40,7 +40,7 @@ export interface CreatorDashboard {
     posts: Array<{ _id: string; title: string; type: string }>;
     filters: { post: string; type: string; customRange: boolean };
     totals: Record<"views" | "likes" | "dislikes" | "comments" | "posts", number>;
-    daily: Array<Record<"subscribers" | "unsubscribes" | "likes" | "dislikes" | "comments", number> & { date: string }>;
+    daily: Array<Record<"views" | "subscribers" | "unsubscribes" | "likes" | "dislikes" | "comments", number> & { date: string }>;
     activity: CreatorActivity[];
     activityPage: number;
     moreActivity: boolean;

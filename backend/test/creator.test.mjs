@@ -7,6 +7,8 @@ import app from "../dist/app.js";
 import Channel from "../dist/models/Channel.js";
 import Notification from "../dist/models/Notification.js";
 import Post from "../dist/models/Post.js";
+import PostDailyViews from "../dist/models/PostDailyViews.js";
+import PostView from "../dist/models/PostView.js";
 import User from "../dist/models/User.js";
 
 test("creator dashboard scopes data to owned channels and fills missing days", async (t) => {
@@ -30,8 +32,13 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
       async lean() { return [{ _id: video, type: "video", title: "Demo video" }]; },
     };
   });
-  const posts = t.mock.method(Post, "aggregate", async ([scope, , stage]) => {
+  const posts = t.mock.method(Post, "aggregate", async ([scope, lookup, stage]) => {
     assert.deepEqual(scope.$match.channel_id, channel);
+    if (lookup.$lookup.from === PostDailyViews.collection.name) {
+      const [range] = lookup.$lookup.pipeline;
+      assert.ok(range.$match.day.$gte < range.$match.day.$lt);
+      return [{ _id: "2025-02-02", count: 4 }];
+    }
     return stage.$group ? [{ views: 10, likes: 0, dislikes: 0, comments: 0, posts: 1 }] : [];
   });
   t.mock.method(Notification, "aggregate", async ([scope]) => {
@@ -85,6 +92,7 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
   assert.equal(filtered.status, 200);
   const data = (await filtered.json()).overview;
   assert.deepEqual(data.daily.map((item) => item.date), ["2025-02-01", "2025-02-02", "2025-02-03"]);
+  assert.deepEqual(data.daily.map((item) => item.views), [0, 4, 0]);
   assert.equal(data.filters.post, String(video));
   assert.equal(data.filters.type, "video");
   assert.deepEqual(posts.mock.calls.at(-1).arguments[0][0].$match, { channel_id: channel, _id: video, type: "video" });
@@ -93,4 +101,47 @@ test("creator dashboard scopes data to owned channels and fills missing days", a
   assert.equal(activityFilter.postType, "video");
   assert.deepEqual(activityFilter.createdAt, { $gte: new Date("2025-02-01"), $lt: new Date("2025-02-04") });
   assert.ok(activityFilter.kind.$in.includes("comment_deleted"));
+});
+
+test("counted views increment the UTC daily total once per playback", async (t) => {
+  process.env.ACCESS_TOKEN_KEY = "creator-view-test";
+  const [viewer, post] = Array.from({ length: 2 }, () => String(new mongoose.Types.ObjectId()));
+  const headers = {
+    Authorization: "Bearer " + jwt.sign({ id: viewer, session: "views-session" }, process.env.ACCESS_TOKEN_KEY),
+    "Content-Type": "application/json",
+  };
+  const query = (value) => ({
+    select() { return this; }, session() { return this; }, async lean() { return value; },
+  });
+  t.mock.method(User, "findById", () => query({ email: "viewer@example.com", refreshToken: "views-session" }));
+  const session = { withTransaction: (work) => work(), async endSession() {} };
+  t.mock.method(mongoose, "startSession", async () => session);
+  let received = false;
+  t.mock.method(PostView, "updateOne", async () => {
+    const upsertedCount = received ? 0 : 1;
+    received = true;
+    return { upsertedCount };
+  });
+  t.mock.method(Post, "findOneAndUpdate", () => query({ _id: post, views: 7 }));
+  t.mock.method(Post, "findOne", () => query({ views: 7 }));
+  const updateDaily = t.mock.method(PostDailyViews, "updateOne", async (filter, update, options) => {
+    const { day, post_id } = update.$setOnInsert;
+    assert.equal(post_id, post);
+    assert.equal(day.toISOString().slice(11), "00:00:00.000Z");
+    assert.equal(filter._id, post + ":" + day.toISOString().slice(0, 10));
+    assert.deepEqual(update.$inc, { count: 1 });
+    assert.deepEqual(options, { session, upsert: true });
+  });
+  const ticket = jwt.sign({ post, viewer, playback: "a".repeat(32), eligibleAt: Date.now() - 1 },
+    process.env.ACCESS_TOKEN_KEY, { audience: "post-view" });
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const endpoint = "http://127.0.0.1:" + server.address().port + "/post/" + post + "/view";
+  for (let index = 0; index < 2; index++) {
+    const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ ticket }) });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { views: 7 });
+  }
+  assert.equal(updateDaily.mock.callCount(), 1);
 });

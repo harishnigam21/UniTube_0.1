@@ -6,6 +6,7 @@ import CommentDislike from "../models/CommentDislike.js";
 import PostLike from "../models/PostLike.js";
 import PostDislike from "../models/PostDislike.js";
 import PostView from "../models/PostView.js";
+import PostDailyViews from "../models/PostDailyViews.js";
 
 export async function deleteCommentRecords(ids: Types.ObjectId[], session: ClientSession) {
   if (!ids.length) return;
@@ -23,5 +24,6 @@ export async function deletePostRelated(ids: Types.ObjectId[], session: ClientSe
   await PostLike.deleteMany(filter, { session });
   await PostDislike.deleteMany(filter, { session });
   await PostView.deleteMany(filter, { session });
+  await PostDailyViews.deleteMany(filter, { session });
   await Notification.deleteMany(filter, { session });
 }

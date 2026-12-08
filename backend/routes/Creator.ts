@@ -6,6 +6,7 @@ import Post from "../models/Post.js";
 import Comment from "../models/Comment.js";
 import Like from "../models/PostLike.js";
 import Dislike from "../models/PostDislike.js";
+import PostDailyViews from "../models/PostDailyViews.js";
 import Notification, { creatorActivityKinds } from "../models/Notification.js";
 import { postTypes } from "./Media.js";
 
@@ -94,13 +95,25 @@ router.get("/creator/dashboard", jwtVerifier, async (req, res) => {
     ]);
   }
 
-  const [summary, likes, dislikes, comments, subscribers, unsubscribes, activity] = await Promise.all([
+  const [summary, views, likes, dislikes, comments, subscribers, unsubscribes, activity] = await Promise.all([
     Post.aggregate<{ views: number; likes: number; dislikes: number; comments: number; posts: number }>([
       { $match: postFilter },
       { $lookup: { from: Comment.collection.name, localField: "_id", foreignField: "post_id", pipeline: [{ $count: "total" }], as: "comments" } },
       { $group: { _id: null, views: { $sum: "$views" }, likes: { $sum: "$likes" }, dislikes: { $sum: "$dislikes" },
         comments: { $sum: { $ifNull: [{ $arrayElemAt: ["$comments.total", 0] }, 0] } }, posts: { $sum: 1 } } },
       { $project: { _id: 0 } },
+    ]),
+    Post.aggregate<DailyCount>([
+      { $match: postFilter },
+      { $lookup: {
+        from: PostDailyViews.collection.name, localField: "_id", foreignField: "post_id",
+        pipeline: [{ $match: { day: fresh.createdAt } }], as: "daily",
+      } },
+      { $unwind: "$daily" },
+      { $group: {
+        _id: { $dateToString: { date: "$daily.day", format: "%Y-%m-%d", timezone: "UTC" } },
+        count: { $sum: "$daily.count" },
+      } },
     ]),
     engagementByDay(Like.collection.name),
     engagementByDay(Dislike.collection.name),
@@ -112,11 +125,11 @@ router.get("/creator/dashboard", jwtVerifier, async (req, res) => {
       .skip(offset).limit(pageSize + Number(expandedActivity)).lean(),
   ]);
 
-  const series = [subscribers, unsubscribes, likes, dislikes, comments].map((items) => new Map(items.map((item) => [item._id, item.count])));
+  const series = [views, subscribers, unsubscribes, likes, dislikes, comments].map((items) => new Map(items.map((item) => [item._id, item.count])));
   const daily = Array.from({ length }, (_, index) => {
     const date = new Date(first + index * dayMs).toISOString().slice(0, 10);
-    const [subscribers, unsubscribes, likes, dislikes, comments] = series.map((counts) => counts.get(date) ?? 0);
-    return { date, subscribers, unsubscribes, likes, dislikes, comments };
+    const [views, subscribers, unsubscribes, likes, dislikes, comments] = series.map((counts) => counts.get(date) ?? 0);
+    return { date, views, subscribers, unsubscribes, likes, dislikes, comments };
   });
   res.json({
     channels,

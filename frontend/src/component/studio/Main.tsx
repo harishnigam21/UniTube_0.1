@@ -8,6 +8,7 @@ import { creatorEventLabel, creatorEventLink, type CreatorDashboard } from "@/cr
 import { usePageContext } from "@/navigation";
 
 const activityMetrics = {
+  views: "Views",
   subscribers: "New subscribers",
   unsubscribes: "Unsubscribes",
   likes: "Likes",
@@ -92,7 +93,7 @@ export default function Main({ dashboard, section }: { dashboard: CreatorDashboa
   const lastRevision = useRef(creatorRevision);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [metric, setMetric] = useState<keyof typeof activityMetrics>("subscribers");
+  const [metric, setMetric] = useState<keyof typeof activityMetrics>("views");
   const { channels, overview } = dashboard;
 
   useEffect(() => {
@@ -112,7 +113,7 @@ export default function Main({ dashboard, section }: { dashboard: CreatorDashboa
   const { channel, totals, daily, activity, filters, activityPage, moreActivity } = overview;
   const postScoped = Boolean(filters.post || filters.type);
   const subscriptionMetric = metric === "subscribers" || metric === "unsubscribes";
-  const chartMetric = postScoped && subscriptionMetric ? "likes" : metric;
+  const chartMetric = postScoped && subscriptionMetric ? "views" : metric;
   const metrics = [
     ["Subscribers", channel.subscribers], ["Views", totals.views], ["Posts", totals.posts],
     ["Likes", totals.likes], ["Dislikes", totals.dislikes], ["Comments", totals.comments],
@@ -190,6 +191,9 @@ export default function Main({ dashboard, section }: { dashboard: CreatorDashboa
           })}
         </ol>
         </div>
+        {chartMetric === "views" && <p className="studio-note">
+          {number.format(daily.reduce((total, day) => total + day.views, 0))} tracked views in this range. Daily history starts when view analytics was enabled.
+        </p>}
         {chartMetric === "subscribers" && <p className="studio-note">Subscriber activity is tracked from the launch of Creator Studio.</p>}
         {chartMetric === "unsubscribes" && <p className="studio-note">Unsubscribes are tracked from when live removal activity was enabled.</p>}
       </section>}

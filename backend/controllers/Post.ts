@@ -11,6 +11,7 @@ import Channel from "../models/Channel.js";
 import PostLike from "../models/PostLike.js";
 import User from "../models/User.js";
 import PostView from "../models/PostView.js";
+import PostDailyViews from "../models/PostDailyViews.js";
 import jwt from "jsonwebtoken";
 import { requireEnv } from "../config/env.js";
 
@@ -201,6 +202,7 @@ export const recordPostView = async (req: Request, res: Response) => {
 
   const receiptId = [postId, req.user.id, claim.playback].join(":");
   const postFilter = { _id: postId, videoURL: { $type: "string" as const, $ne: "" } };
+  const day = new Date(Math.floor(Date.now() / 86400000) * 86400000);
   const session = await mongoose.startSession();
   try {
     const views = await session.withTransaction(async () => {
@@ -217,7 +219,13 @@ export const recordPostView = async (req: Request, res: Response) => {
         { $set: { views: { $add: [{ $ifNull: ["$views", 0] }, 1] } } },
       ], { updatePipeline: true, returnDocument: "after", session, timestamps: false })
         .select("views").lean();
-      if (!post) await PostView.deleteOne({ _id: receiptId }, { session });
+      if (post) {
+        await PostDailyViews.updateOne({ _id: String(post._id) + ":" + day.toISOString().slice(0, 10) }, {
+          $setOnInsert: { post_id: post._id, day }, $inc: { count: 1 },
+        }, { upsert: true, session });
+      } else {
+        await PostView.deleteOne({ _id: receiptId }, { session });
+      }
       return post?.views ?? null;
     });
     if (views === null) return res.status(404).json({ message: "Video not found." });
