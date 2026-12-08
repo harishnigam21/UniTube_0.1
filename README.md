@@ -145,3 +145,7 @@ npm --prefix frontend run typecheck
 ## License
 
 UniTube is available under the [MIT License](LICENSE).
+
+## GitHub About website
+
+The [repository About config](.github/repository-about.json) stores the deployment link. To enable syncing, create a fine-grained GitHub token scoped to this repository with **Administration: Read and write** and save it in **Settings → Secrets and variables → Actions** as `REPO_ABOUT_TOKEN`. Future edits to the config on the default branch update the **Website** in the repository's About panel. You can also run **Sync repository About** manually from Actions. [GitHub repository settings API](https://docs.github.com/en/rest/repos/repos#update-a-repository)

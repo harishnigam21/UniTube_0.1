@@ -1,0 +1,51 @@
+name: Sync repository About
+
+on:
+  push:
+    paths:
+      - .github/repository-about.json
+      - .github/workflows/sync-repository-about.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-about
+  cancel-in-progress: true
+
+jobs:
+  sync-homepage:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read and validate the website URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/.github/repository-about.json?ref=${GITHUB_SHA}" \
+            -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/repository-about.json"
+
+          node - "$RUNNER_TEMP/repository-about.json" > "$RUNNER_TEMP/repository-homepage.json" <<'NODE'
+          const fs = require("node:fs");
+          const { homepage } = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          let url;
+          try {
+            if (typeof homepage === "string") url = new URL(homepage);
+          } catch {}
+          if (!url || url.protocol !== "https:" || url.username || url.password) {
+            throw new Error("Set homepage to a valid HTTPS URL without credentials.");
+          }
+          process.stdout.write(JSON.stringify({ homepage: url.href }));
+          NODE
+
+      - name: Update the repository website
+        env:
+          GH_TOKEN: ${{ secrets.REPO_ABOUT_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Add the REPO_ABOUT_TOKEN Actions secret with repository Administration write permission."
+            exit 1
+          fi
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}" \
+            --input "$RUNNER_TEMP/repository-homepage.json" --jq .homepage
