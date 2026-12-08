@@ -12,7 +12,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
   Clapperboard,
+  Clock,
   Compass,
+  History,
   House,
   ListVideo,
   Menu,
@@ -20,6 +22,8 @@ import {
   Plus,
   Search,
   Sun,
+  ThumbsUp,
+  Video,
   UserRound,
   X,
 } from "lucide-react";
@@ -44,6 +48,14 @@ const sections = [
   { href: "/", label: "Home", icon: House, type: null },
   { href: "/shorts", label: "Shorts", icon: Clapperboard, type: "short" },
   { href: "/?type=podcast", label: "Podcasts", icon: Compass, type: "podcast" },
+];
+const libraryLinks = [
+  { href: "/library/history", label: "History", icon: History },
+  { href: "/library/playlists", label: "Playlists", icon: ListVideo },
+  { href: "/library/watch-later", label: "Watch later", icon: Clock },
+  { href: "/library/liked", label: "Liked videos", icon: ThumbsUp },
+  { href: "/library/videos", label: "Your videos", icon: Video },
+  { href: "/channel/view", label: "Your channels", icon: UserRound },
 ];
 
 export default function App({ children }: { children: ReactNode }) {
@@ -132,6 +144,13 @@ export default function App({ children }: { children: ReactNode }) {
       window.localStorage.setItem("theme", theme);
     }
   }, [theme]);
+  const setAppearance = useCallback((choice?: "light" | "dark") => {
+    if (!choice) {
+      document.documentElement.classList.remove("light", "dark");
+      window.localStorage.removeItem("theme");
+    }
+    setTheme(choice);
+  }, []);
 
   useEffect(() => {
     if (!message) return;
@@ -258,6 +277,8 @@ export default function App({ children }: { children: ReactNode }) {
         setShowCategory,
         handleNewMessage,
         creatorRevision: notifications.creatorRevision,
+        theme,
+        setAppearance,
       }}
     >
       <header
@@ -368,7 +389,9 @@ export default function App({ children }: { children: ReactNode }) {
                       }} />
                   </div>
                   <Link href="/studio">Creator Studio</Link>
-                  <Link href="/channel/view">My channels</Link>
+                  <Link href="/profile">Edit profile</Link>
+                  <Link href="/settings">Settings</Link>
+                  <Link href="/channel/view">Your channels</Link>
                   <Link href="/channel/create">Create channel</Link>
                   <button onClick={signOut}>Sign out</button>
                 </div>
@@ -415,20 +438,14 @@ export default function App({ children }: { children: ReactNode }) {
                 <span>{label}</span>
               </Link>
             ))}
-            {signedIn && (
-              <Link
-                href="/channel/view"
-                aria-current={pathname === "/channel/view" ? "page" : undefined}
-                title={compactSidebar ? "My channels" : undefined}
-                onClick={() => {
-                  if (!desktop) closeDrawer();
-                }}
-              >
-                <UserRound size={20} aria-hidden="true" />
-                <span>My channels</span>
-              </Link>
-            )}
           </nav>
+          {signedIn && <nav className="subscription-nav" aria-label="Library">
+            {libraryLinks.map(({ href, label, icon: Icon }) => <Link key={href} href={href}
+              aria-current={pathname === href || (href === "/library/playlists" && pathname === "/library/playlist") ? "page" : undefined}
+              title={compactSidebar ? label : undefined} onClick={() => { if (!desktop) closeDrawer(); }}>
+              <Icon size={20} aria-hidden="true" /><span>{label}</span>
+            </Link>)}
+          </nav>}
           {signedIn && (
             <nav className="subscription-nav" aria-label="Subscriptions">
               <button type="button" className="subscription-toggle" aria-label="Subscriptions"

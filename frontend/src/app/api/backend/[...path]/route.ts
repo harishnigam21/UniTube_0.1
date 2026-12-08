@@ -2,7 +2,7 @@ import { getAccessToken } from "@/server/session";
 import { internalBackend, sameOrigin } from "@/server/authConfig";
 
 const endpoints = new Set([
-  "posts", "post", "create_post", "post-jobs",
+  "posts", "post", "create_post", "post-jobs", "library", "settings",
   "comment", "clike", "cdislike", "like", "dislike", "channel", "my_channels",
   "create_channel", "delete_channel", "update_channel", "notifications", "creator", "new_subscriber", "validatehandler", "media", "profile",
 ]);
@@ -54,5 +54,6 @@ async function forward(request: Request, { params }: Context) {
 
 export const GET = forward;
 export const POST = forward;
+export const PUT = forward;
 export const PATCH = forward;
 export const DELETE = forward;

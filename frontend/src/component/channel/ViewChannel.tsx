@@ -26,7 +26,7 @@ export default function ViewChannel({ initialChannels }: { initialChannels: Chan
   return (
     <section className="workspace">
       <header className="page-heading page-heading-row">
-        <div><h1>My channels</h1><p>View and manage the channels you own.</p></div>
+        <div><h1>Your channels</h1><p>View and manage the channels you own.</p></div>
         <Link className="solid-primary" href="/channel/create"><Plus size={18} /> Create channel</Link>
       </header>
       {channels.length ? <div className="channel-card-grid">{channels.map((channel) =>

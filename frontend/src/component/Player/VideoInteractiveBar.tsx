@@ -9,6 +9,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { setChannelSubscription } from "@/store/Slices/userSlice";
 import useApi from "@/hooks/Api";
 import { millifyNum } from "../../utils/millify";
+import SavePost from "@/component/library/SavePost";
 
 interface Props {
   channelid?: string;
@@ -73,6 +74,7 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
       {channelid && <button type="button" aria-pressed={subscription.active} disabled={loading} onClick={subscribe}>{subscription.active ? <UserCheck size={19} /> : <UserPlus size={19} />}<span>{subscription.active ? "Subscribed" : "Subscribe"}</span></button>}
       <button type="button" onClick={onOpenComments}><MessageCircle size={19} /><span>Comments</span></button>
       <button type="button" onClick={share}><Share2 size={19} /><span>Share</span></button>
+      <SavePost key={postid} postId={postid} short />
     </div>
   );
 
@@ -90,6 +92,7 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
         <button type="button" className="solid-secondary" aria-label={"Like, " + reactions.likes + " likes"} aria-pressed={reactions.liked} disabled={loading} onClick={() => react("like")}><ThumbsUp size={17} /> {millifyNum(reactions.likes)}</button>
         <button type="button" className="solid-secondary" aria-label="Dislike" aria-pressed={reactions.disliked} disabled={loading} onClick={() => react("dislike")}><ThumbsDown size={17} /></button>
         <button type="button" className="solid-secondary" onClick={share}><Share2 size={17} /> Share</button>
+        <SavePost key={postid} postId={postid} />
       </div>
     </div>
   );

@@ -1,4 +1,6 @@
 import express from "express";
+import Account from "./routes/Account.js";
+import Library from "./routes/Library.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
@@ -36,7 +38,7 @@ app.get("/health/ready", (_req, res) => {
   res.status(ready ? 200 : 503).json({ ready });
 });
 
-app.use(Creator, Notification, Media, Auth, Channel, Post, PostInteraction, CommentInteraction, Comment);
+app.use(Creator, Notification, Media, Auth, Account, Library, Channel, Post, PostInteraction, CommentInteraction, Comment);
 app.use((_req, res) => res.status(404).json({ message: "API route not found." }));
 app.use(httpErrorHandler);
 

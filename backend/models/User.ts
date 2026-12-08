@@ -34,6 +34,7 @@ const userSchema = new mongoose.Schema(
     phoneVerifiedAt: Date,
     googleUid: { type: String, select: false, unique: true, sparse: true },
     lastPhoneReset: { type: Number, select: false },
+    historyPaused: { type: Boolean, default: false },
     password: {
       type: String,
       required: true,

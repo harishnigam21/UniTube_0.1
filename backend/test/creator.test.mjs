@@ -9,6 +9,7 @@ import Notification from "../dist/models/Notification.js";
 import Post from "../dist/models/Post.js";
 import PostDailyViews from "../dist/models/PostDailyViews.js";
 import PostView from "../dist/models/PostView.js";
+import LibraryEntry from "../dist/models/LibraryEntry.js";
 import User from "../dist/models/User.js";
 
 test("creator dashboard scopes data to owned channels and fills missing days", async (t) => {
@@ -113,7 +114,8 @@ test("counted views increment the UTC daily total once per playback", async (t) 
   const query = (value) => ({
     select() { return this; }, session() { return this; }, async lean() { return value; },
   });
-  t.mock.method(User, "findById", () => query({ email: "viewer@example.com", refreshToken: "views-session" }));
+  let historyPaused = false;
+  t.mock.method(User, "findById", () => query({ email: "viewer@example.com", refreshToken: "views-session", historyPaused }));
   const session = { withTransaction: (work) => work(), async endSession() {} };
   t.mock.method(mongoose, "startSession", async () => session);
   let received = false;
@@ -124,6 +126,11 @@ test("counted views increment the UTC daily total once per playback", async (t) 
   });
   t.mock.method(Post, "findOneAndUpdate", () => query({ _id: post, views: 7 }));
   t.mock.method(Post, "findOne", () => query({ views: 7 }));
+  const recordHistory = t.mock.method(LibraryEntry, "updateOne", async (filter, update, options) => {
+    assert.deepEqual(filter, { user_id: viewer, post_id: post, kind: "history" });
+    assert.ok(update.$set.updatedAt instanceof Date);
+    assert.deepEqual(options, { session, upsert: true });
+  });
   const updateDaily = t.mock.method(PostDailyViews, "updateOne", async (filter, update, options) => {
     const { day, post_id } = update.$setOnInsert;
     assert.equal(post_id, post);
@@ -144,4 +151,11 @@ test("counted views increment the UTC daily total once per playback", async (t) 
     assert.deepEqual(await response.json(), { views: 7 });
   }
   assert.equal(updateDaily.mock.callCount(), 1);
+  historyPaused = true;
+  received = false;
+  const nextTicket = jwt.sign({ post, viewer, playback: "b".repeat(32), eligibleAt: Date.now() - 1 },
+    process.env.ACCESS_TOKEN_KEY, { audience: "post-view" });
+  assert.equal((await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ ticket: nextTicket }) })).status, 200);
+  assert.equal(updateDaily.mock.callCount(), 2);
+  assert.equal(recordHistory.mock.callCount(), 1);
 });

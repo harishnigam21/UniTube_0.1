@@ -298,7 +298,7 @@ export default function VideoPlayer({
       onPointerMove={short ? undefined : showControls} onPointerDown={short ? undefined : showControls}>
       <video ref={video} src={streamURL ? undefined : originalURL}
         muted={muted} loop={short} autoPlay={short} playsInline preload={short ? "auto" : streamURL ? "none" : "metadata"}
-        disablePictureInPicture disableRemotePlayback onContextMenu={(event) => event.preventDefault()}
+        controlsList="nodownload" disablePictureInPicture disableRemotePlayback onContextMenu={(event) => event.preventDefault()}
         onClick={handleVideoClick}
         onDoubleClick={short ? undefined : () => { clearTimeout(clickTimer.current); void toggleFullscreen(); }}
         onPlay={() => { setPlaying(true); showControls(); }}

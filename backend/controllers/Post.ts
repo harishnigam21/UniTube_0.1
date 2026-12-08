@@ -12,6 +12,7 @@ import PostLike from "../models/PostLike.js";
 import User from "../models/User.js";
 import PostView from "../models/PostView.js";
 import PostDailyViews from "../models/PostDailyViews.js";
+import LibraryEntry from "../models/LibraryEntry.js";
 import jwt from "jsonwebtoken";
 import { requireEnv } from "../config/env.js";
 
@@ -223,6 +224,10 @@ export const recordPostView = async (req: Request, res: Response) => {
         await PostDailyViews.updateOne({ _id: String(post._id) + ":" + day.toISOString().slice(0, 10) }, {
           $setOnInsert: { post_id: post._id, day }, $inc: { count: 1 },
         }, { upsert: true, session });
+        if (!req.user.historyPaused) {
+          await LibraryEntry.updateOne({ user_id: req.user.id, post_id: post._id, kind: "history" },
+            { $set: { updatedAt: new Date() } }, { upsert: true, session });
+        }
       } else {
         await PostView.deleteOne({ _id: receiptId }, { session });
       }

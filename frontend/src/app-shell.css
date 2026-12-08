@@ -127,8 +127,8 @@ body {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 27px;
   border-radius: 9px;
   background: #d7193c;
   transform: rotate(-6deg);
@@ -591,6 +591,8 @@ body {
   gap: 0.65rem;
   padding-top: 0.7rem;
 }
+.feed-card-byline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.feed-card-byline > .action-menu { margin-top: 0.4rem; }
 .feed-card-details h2 {
   font-weight: 700;
   line-height: 1.35;
@@ -754,15 +756,16 @@ body {
   display: grid;
   gap: 0.7rem;
 }
-.watch-recommendations-list > a {
+.watch-recommendation-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.watch-recommendation-row > a {
   grid-template-columns: min(38%, 9.5rem) minmax(0, 1fr);
 }
-.watch-recommendations-list > a {
+.watch-recommendation-row > a {
   display: grid;
   align-items: center;
   gap: 0.65rem;
 }
-.watch-recommendations-list > a > div {
+.watch-recommendation-row > a > div {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -2286,7 +2289,7 @@ body {
   gap: 0.5rem;
   padding-bottom: 0.6rem;
 }
-.shorts-actions button {
+.shorts-actions > button {
   display: grid;
   justify-items: center;
   gap: 0.15rem;
@@ -2295,18 +2298,18 @@ body {
   font-size: 0.68rem;
   font-weight: 650;
 }
-.shorts-actions button svg {
+.shorts-actions > button svg {
   box-sizing: content-box;
   padding: 0.62rem;
   border-radius: 50%;
   background: var(--shell-panel);
   border: 1px solid var(--shell-line);
 }
-.shorts-actions button[aria-pressed="true"] svg,
-.shorts-actions button:hover svg {
+.shorts-actions > button[aria-pressed="true"] svg,
+.shorts-actions > button:hover svg {
   background: var(--shell-tint);
 }
-.shorts-actions button[aria-pressed="true"] svg {
+.shorts-actions > button[aria-pressed="true"] svg {
   stroke-width: 3;
 }
 .shorts-more {
@@ -2363,15 +2366,15 @@ body {
     color: #fff;
     gap: 0.35rem;
   }
-  .shorts-actions button svg {
+  .shorts-actions > button svg {
     background: #161616b5;
     border-color: #ffffff35;
   }
-  .shorts-actions button[aria-pressed="true"] svg,
-  .shorts-actions button:hover svg {
+  .shorts-actions > button[aria-pressed="true"] svg,
+  .shorts-actions > button:hover svg {
     background: #515151ed;
   }
-  .shorts-actions button span {
+  .shorts-actions > button span {
     text-shadow: 0 1px 4px #000;
   }
 }
@@ -2380,7 +2383,7 @@ body {
     gap: 0.15rem;
     padding-bottom: 0;
   }
-  .shorts-actions button svg {
+  .shorts-actions > button svg {
     padding: 0.36rem;
   }
 }
@@ -2637,6 +2640,16 @@ body {
   top: calc(100% + 0.25rem);
   right: 0;
 }
+.action-menu-list[data-floating="true"] {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 90;
+  min-width: 0;
+  overflow: auto;
+  color: var(--shell-ink);
+}
+.action-menu-list[data-floating="true"] button { white-space: normal; overflow-wrap: anywhere; }
 .action-menu-list button {
   display: flex;
   align-items: center;
@@ -2912,3 +2925,33 @@ body {
 .app-toast[data-feedback] {
   box-shadow: 0 8px 24px #0002;
 }
+
+.library-workspace { min-width: 0; }
+.library-form { display: grid; gap: 1rem; min-width: 0; align-content: start; }
+.library-form-grid { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.library-actions { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
+.library-checkbox { display: flex; align-items: center; gap: .5rem; }
+.library-item { min-width: 0; }
+.library-item-actions { padding: .5rem .75rem .85rem; color: var(--shell-muted); font-size: var(--ui-meta); }
+.library-playlist-card { display: grid; gap: .45rem; }
+.library-playlist-card:hover { background: var(--shell-tint); }
+.library-playlist-card p { color: var(--shell-muted); }
+.library-profile-avatar { width: 72px; height: 72px; }
+.library-save-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: min(36rem, calc(100dvh - 2rem));
+  margin: auto;
+  padding: 1.25rem;
+  overflow: auto;
+  border: 1px solid var(--shell-line);
+  border-radius: 14px;
+  background: var(--shell-panel);
+  color: var(--shell-ink);
+}
+.library-save-dialog::backdrop { background: #0008; }
+.library-save-dialog h2 { font-size: var(--ui-subheading); font-weight: 700; }
+.library-save-options { display: grid; gap: .55rem; }
+.library-save-options label { display: flex; gap: .55rem; align-items: center; overflow-wrap: anywhere; }
+.library-save-options input { flex: none; }

@@ -2,7 +2,7 @@ import type { Notify } from "@/navigation";
 import type { VideoSummary } from "@/types";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
-import ActionMenu from "@/component/common/ActionMenu";
+import PostCardMenu from "@/component/common/PostCardMenu";
 import RelativeTime from "@/component/common/RelativeTime";
 import { millifyNum } from "../../utils/millify";
 import { Link } from "@/navigation";
@@ -65,14 +65,12 @@ const Video = memo(function Video({ vid, type, handleNewMessage }: { vid: VideoS
             <RelativeTime timestamp={vid.createdAt} fallback={vid.postedAt} />
           </small>
         </div>
-        {login && type === "channel" && selectedChannel?.isOwner && (
           <div className="ml-auto">
-            <ActionMenu label="Post actions" actions={[
+            <PostCardMenu postId={vid._id} postType={vid.type} title={vid.title} actions={login && type === "channel" && selectedChannel?.isOwner ? [
               { label: "Edit", icon: <MdOutlineModeEdit />, onClick: () => setShowUpdate(true) },
               { label: "Delete", icon: <MdOutlineDeleteOutline />, onClick: handleDelete },
-            ]} />
+            ] : []} />
           </div>
-        )}
       </article>
 
       {loading && (

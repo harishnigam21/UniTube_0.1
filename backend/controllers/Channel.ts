@@ -77,6 +77,7 @@ export const getChannels = async (req: Request, res: Response) => {
           channelHandler: 1,
           channelBanner: 1,
           channelPicture: 1,
+          description: 1,
           subscribers: "$subscribersCount",
           posts: "$postsCount",
         },

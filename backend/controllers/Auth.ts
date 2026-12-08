@@ -10,7 +10,7 @@ import { normalizeStoredPhone } from "../utils/phoneNumber.js";
 import { consumeEmailCode, sendEmailCode } from "../utils/emailCode.js";
 import { REFRESH_AGE, REFRESH_COOKIE, sessionCookieOptions, sessionHash, signAccessToken, signRefreshToken } from "../config/session.js";
 
-const userFields = "firstname middlename lastname pic gender dob email channels subscription";
+export const userFields = "firstname middlename lastname pic gender dob email channels subscription";
 // Used for the same password verification work when an account does not exist.
 const dummyPasswordHash = "$2b$12$LQv3c1yqBWVHxkd0LQ4YCOXfw0UjcCpx/rXHSmfWb0oKg1DCDvTDO";
 

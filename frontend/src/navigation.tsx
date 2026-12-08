@@ -15,6 +15,8 @@ interface PageContext {
   setShowCategory: Dispatch<SetStateAction<boolean>>;
   handleNewMessage: Notify;
   creatorRevision: number;
+  theme?: "light" | "dark";
+  setAppearance: (theme?: "light" | "dark") => void;
 }
 
 export const PageContext = createContext<PageContext | null>(null);

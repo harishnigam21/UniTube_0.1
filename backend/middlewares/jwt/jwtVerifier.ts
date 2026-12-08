@@ -19,12 +19,12 @@ const jwtVerifier: RequestHandler = async (req, res, next) => {
     if (typeof decoded.session !== "string") {
       return res.status(401).json({ code: "TOKEN_EXPIRED", message: "Renew your session." });
     }
-    const user = await User.findById(decoded.id).select("email firstname lastname +refreshToken").lean();
+    const user = await User.findById(decoded.id).select("email firstname lastname historyPaused +refreshToken").lean();
     const session = user?.refreshToken;
     if (!user || !session || (session !== decoded.session && sessionHash(session) !== decoded.session)) {
       return res.status(401).json({ code: "SESSION_EXPIRED", message: "Sign in to continue." });
     }
-    req.user = { id: decoded.id, email: user.email, firstname: user.firstname, lastname: user.lastname };
+    req.user = { id: decoded.id, email: user.email, firstname: user.firstname, lastname: user.lastname, historyPaused: user.historyPaused };
     next();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {

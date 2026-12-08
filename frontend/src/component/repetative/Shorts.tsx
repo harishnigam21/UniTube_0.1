@@ -2,7 +2,7 @@ import type { Notify } from "@/navigation";
 import type { VideoSummary } from "@/types";
 import { stillThumbnailUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
-import ActionMenu from "@/component/common/ActionMenu";
+import PostCardMenu from "@/component/common/PostCardMenu";
 import { millifyNum } from "../../utils/millify";
 import { Link } from "@/navigation";
 import { memo, useState } from "react";
@@ -56,14 +56,12 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
             <span>{millifyNum(srt.views)} views</span>
           </small>
         </div>
-        {login && type === "channel" && selectedChannel?.isOwner && (
           <div className="ml-auto">
-            <ActionMenu label="Post actions" actions={[
+            <PostCardMenu postId={srt._id} postType={srt.type} title={srt.title} actions={login && type === "channel" && selectedChannel?.isOwner ? [
               { label: "Edit", icon: <MdOutlineModeEdit />, onClick: () => setShowUpdate(true) },
               { label: "Delete", icon: <MdOutlineDeleteOutline />, onClick: handleDelete },
-            ]} />
+            ] : []} />
           </div>
-        )}
       </article>
 
       {loading && (

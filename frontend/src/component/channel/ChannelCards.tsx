@@ -43,6 +43,7 @@ export default function ChannelCards({ channel, handleNewMessage }: { channel: C
           </div>
         </div> : <div className="channel-card-actions">
           <Link className="solid-secondary" href={"/channel/" + encodeURIComponent(channel.channelHandler)}>View channel <ArrowUpRight size={16} /></Link>
+          <Link className="solid-secondary" href={"/studio/customization?channel=" + encodeURIComponent(channel._id)}>Edit channel</Link>
           <button className="icon-button" type="button" aria-label={"Delete " + channel.channelName} onClick={() => setConfirming(true)}><Trash2 size={18} /></button>
         </div>}
       </div>

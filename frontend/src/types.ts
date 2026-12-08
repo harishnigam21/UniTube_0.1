@@ -20,6 +20,7 @@ export interface VideoSummary {
   tags?: string[];
   details?: Record<string, string>;
   description?: string;
+  libraryDate?: string;
   channel_id?: VideoChannel | null;
 }
 
@@ -51,6 +52,7 @@ export interface ChannelSummary {
   channelBanner?: string;
   subscribers?: number;
   posts?: number;
+  description?: string;
 }
 
 export type ChannelTab = "video" | "short" | "live" | "podcast" | "playlist" | "communityPost";
@@ -79,6 +81,9 @@ export interface UserInfo {
   _id: string;
   firstname: string;
   lastname: string;
+  middlename?: string;
+  gender?: string;
+  dob?: string;
   email?: string;
   channels: string[];
   subscription: string[];
