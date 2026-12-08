@@ -649,6 +649,11 @@ body {
   border-radius: 18px;
   background: var(--shell-panel);
 }
+.app-content > .feed-empty,
+.shorts-page > .feed-empty {
+  margin: clamp(0.75rem, 2vw, 1.6rem);
+  padding: clamp(1.25rem, 4vw, 2.5rem) 1rem;
+}
 .feed-empty > svg {
   color: var(--shell-accent);
 }
@@ -656,6 +661,7 @@ body {
 .feed-empty h2 {
   font-size: var(--ui-subheading);
   font-weight: 750;
+  overflow-wrap: anywhere;
 }
 .feed-pagination {
   display: grid;
