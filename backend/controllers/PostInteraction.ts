@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import mongoose from "mongoose";
+import { notifyCreator } from "../utils/notifyCreator.js";
 import Post from "../models/Post.js";
 import Like from "../models/PostLike.js";
 import Dislike from "../models/PostDislike.js";
@@ -44,6 +45,7 @@ export const postLike = async (req: Request, res: Response) => {
         );
       }
 
+      await notifyCreator("like", req.user.id, findPost, session);
       await session.commitTransaction();
       console.log(`${req.user.id} liked post:${findPost.id}`);
       return res.status(201).json({
@@ -116,6 +118,7 @@ export const postDislike = async (req: Request, res: Response) => {
         { $inc: { dislikes: 1 } },
         { new: true, runValidators: true, session }
       );
+      await notifyCreator("dislike", req.user.id, findPost, session);
       await session.commitTransaction();
       console.log(`${req.user.id} disliked post:${findPost.id}`);
       return res.status(201).json({

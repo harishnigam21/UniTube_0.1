@@ -1,6 +1,7 @@
 import { deleteCommentRecords } from "../utils/deleteRelated.js";
 import type { Request, Response } from "express";
 import Comment from "../models/Comment.js";
+import { notifyCreator } from "../utils/notifyCreator.js";
 import Post from "../models/Post.js";
 import { getNextDate } from "../utils/getDate.js";
 import mongoose from "mongoose";
@@ -124,7 +125,7 @@ export const getComment = async (req: Request, res: Response) => {
 export const postComment = async (req: Request, res: Response) => {
   const { parent_id, commentText } = req.body;
   try {
-    const postExist = await Post.exists({ _id: req.params.id });
+    const postExist = await Post.findById(req.params.id).select("channel_id title type").lean();
     if (!postExist) {
       console.warn(
         `user : ${req.user.id} trying to comment the post : ${req.params.id} that does not exist`
@@ -145,13 +146,20 @@ export const postComment = async (req: Request, res: Response) => {
           .json({ message: "Parent Comment does not exist" });
       }
     }
-    const commentCreated = await Comment.create({
-      post_id: req.params.id,
-      user_id: req.user.id,
-      parent_id,
-      commentText,
-      postedAt: getNextDate(),
-    });
+    const session = await mongoose.startSession();
+    const commentCreated = await (async () => {
+      try {
+        return await session.withTransaction(async () => {
+          const [comment] = await Comment.create([{
+            post_id: req.params.id, user_id: req.user.id, parent_id, commentText, postedAt: getNextDate(),
+          }], { session });
+          await notifyCreator("comment", req.user.id, postExist, session);
+          return comment;
+        });
+      } finally {
+        await session.endSession();
+      }
+    })();
     console.log(
       parent_id
         ? "Successfully replied to comment"

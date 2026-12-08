@@ -11,6 +11,7 @@ interface PageContext {
   setSidebarToggle: Dispatch<SetStateAction<SidebarState>>;
   setShowCategory: Dispatch<SetStateAction<boolean>>;
   handleNewMessage: (message: string) => void;
+  creatorRevision: number;
 }
 
 export const PageContext = createContext<PageContext | null>(null);

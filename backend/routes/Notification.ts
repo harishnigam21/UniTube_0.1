@@ -81,26 +81,32 @@ router.get("/notifications/events", jwtVerifier, (req, res) => {
 
 router.get("/notifications", jwtVerifier, async (req, res) => {
   const filter = { recipient: new mongoose.Types.ObjectId(req.user.id) };
-  const [items, unreadGroups, user] = await Promise.all([
+  const [items, unreadGroups, unread, user] = await Promise.all([
     Notification.aggregate([
       { $match: filter },
       { $sort: { createdAt: -1, _id: -1 } },
       { $limit: 30 },
       { $lookup: { from: Post.collection.name, localField: "post_id", foreignField: "_id", as: "post" } },
-      { $lookup: { from: Channel.collection.name, localField: "post.channel_id", foreignField: "_id", as: "channel" } },
+      { $set: { channel_id: { $ifNull: ["$channel_id", { $arrayElemAt: ["$post.channel_id", 0] }] } } },
+      { $lookup: { from: Channel.collection.name, localField: "channel_id", foreignField: "_id", as: "channel" } },
       { $project: {
-        post_id: 1, postType: 1, title: 1, readAt: 1, createdAt: 1,
+        post_id: 1, channel_id: 1, kind: 1, postType: 1, title: 1, readAt: 1, createdAt: 1,
         channelName: { $ifNull: [{ $arrayElemAt: ["$channel.channelName", 0] }, "$channelName"] },
         channelPicture: { $arrayElemAt: ["$channel.channelPicture", 0] },
-        publishedAt: { $ifNull: [{ $arrayElemAt: ["$post.createdAt", 0] }, "$createdAt"] },
+        publishedAt: { $cond: [
+          { $eq: [{ $ifNull: ["$kind", "new_post"] }, "new_post"] },
+          { $ifNull: [{ $arrayElemAt: ["$post.createdAt", 0] }, "$createdAt"] },
+          "$createdAt",
+        ] },
       } },
     ]),
     Notification.aggregate<{ _id: mongoose.Types.ObjectId | null; count: number }>([
-      { $match: { ...filter, readAt: null } },
+      { $match: { ...filter, readAt: null, kind: { $in: ["new_post", null] } } },
       { $group: { _id: "$post_id", count: { $sum: 1 } } },
       { $lookup: { from: Post.collection.name, localField: "_id", foreignField: "_id", as: "post" } },
       { $group: { _id: { $ifNull: [{ $arrayElemAt: ["$post.channel_id", 0] }, null] }, count: { $sum: "$count" } } },
     ]),
+    Notification.countDocuments({ ...filter, readAt: null }),
     User.findById(req.user.id).select("subscription").lean(),
   ]);
   const subscriptions = await Channel.find({ _id: { $in: user?.subscription ?? [] } })
@@ -108,7 +114,7 @@ router.get("/notifications", jwtVerifier, async (req, res) => {
   const unreadChannels = new Set(unreadGroups.filter((group) => group._id).map((group) => String(group._id)));
   res.json({
     items,
-    unread: unreadGroups.reduce((sum, group) => sum + group.count, 0),
+    unread,
     subscriptions: subscriptions.map((channel) => ({ ...channel, unread: unreadChannels.has(String(channel._id)) })),
   });
 });
@@ -123,7 +129,7 @@ router.patch("/notifications/read", jwtVerifier, async (req, res) => {
   let ids: mongoose.Types.ObjectId[] | undefined;
   if (channelId) {
     const rows = await Notification.aggregate<{ _id: mongoose.Types.ObjectId }>([
-      { $match: filter },
+      { $match: { ...filter, kind: { $in: ["new_post", null] } } },
       { $lookup: { from: Post.collection.name, localField: "post_id", foreignField: "_id", as: "post" } },
       { $match: { "post.channel_id": new mongoose.Types.ObjectId(channelId) } },
       { $project: { _id: 1 } },

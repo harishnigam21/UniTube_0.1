@@ -2,6 +2,7 @@ import { cloudinaryConfig, verifyMedia } from "../routes/Media.js";
 import { removeUpload } from "../utils/uploadFiles.js";
 import { deletePostRelated } from "../utils/deleteRelated.js";
 import type { Request, Response } from "express";
+import Notification from "../models/Notification.js";
 import Channel from "../models/Channel.js";
 import mongoose from "mongoose";
 import User from "../models/User.js";
@@ -183,6 +184,7 @@ export const deleteChannel = async (req: Request, res: Response) => {
       await Post.deleteMany(filter, { session });
       await User.updateOne({ _id: req.user.id }, { $pull: { channels: channel._id } }, { session });
       await User.updateMany({ subscription: channel._id }, { $pull: { subscription: channel._id } }, { session });
+      await Notification.deleteMany({ channel_id: channel._id }, { session });
       return { channel, posts };
     });
     if (!removed) return res.status(404).json({ message: "Channel no longer exists." });
@@ -251,7 +253,7 @@ export const subscriberToggle = async (req: Request, res: Response) => {
   const session = await mongoose.startSession();
   try {
     const result = await session.withTransaction(async () => {
-      const channel = await Channel.findById(req.params.id).select("subscribers").session(session).lean();
+      const channel = await Channel.findById(req.params.id).select("subscribers user_id channelName").session(session).lean();
       if (!channel) return null;
       const status = !(channel.subscribers ?? []).some((id) => String(id) === req.user.id);
       const operation = status ? "$addToSet" : "$pull";
@@ -260,6 +262,12 @@ export const subscriberToggle = async (req: Request, res: Response) => {
       }, { session, new: true }).select("subscribers").lean();
       if (!updated) return null;
       await User.updateOne({ _id: req.user.id }, { [operation]: { subscription: channel._id } }, { session });
+      if (status && String(channel.user_id) !== req.user.id) {
+        await Notification.create([{
+          kind: "subscribe", recipient: channel.user_id, channel_id: channel._id,
+          title: channel.channelName, channelName: channel.channelName,
+        }], { session });
+      }
       return { status, subscriber: updated.subscribers?.length ?? 0 };
     });
     if (!result) return res.status(404).json({ message: "Channel not found." });

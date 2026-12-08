@@ -253,6 +253,7 @@ export default function App({ children }: { children: ReactNode }) {
         setSidebarToggle,
         setShowCategory,
         handleNewMessage,
+        creatorRevision: notifications.creatorRevision,
       }}
     >
       <header
@@ -362,6 +363,7 @@ export default function App({ children }: { children: ReactNode }) {
                         if (file) void changePicture(file);
                       }} />
                   </div>
+                  <Link href="/studio">Creator Studio</Link>
                   <Link href="/channel/view">My channels</Link>
                   <Link href="/channel/create">Create channel</Link>
                   <button onClick={signOut}>Sign out</button>

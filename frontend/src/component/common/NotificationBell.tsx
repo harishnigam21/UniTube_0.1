@@ -2,6 +2,7 @@
 
 import RelativeTime from "@/component/common/RelativeTime";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
+import { creatorEventLabel, creatorEventLink, type CreatorEventKind } from "@/creatorDashboard";
 import type { ChannelSummary } from "@/types";
 import { mediaUrl } from "@/config";
 import Link from "next/link";
@@ -12,8 +13,10 @@ import { useOutsideClick } from "@/hooks/useOutsideClick";
 
 interface Notification {
   _id: string;
-  post_id: string;
-  postType: string;
+  post_id?: string;
+  channel_id?: string;
+  postType?: string;
+  kind?: "new_post" | CreatorEventKind;
   title: string;
   channelName: string;
   channelPicture?: string;
@@ -25,7 +28,7 @@ interface Notification {
 interface Inbox { items: Notification[]; unread: number; subscriptions?: Array<ChannelSummary & { unread: boolean }> }
 
 function playChime(audio: AudioContext | null) {
-  if (!audio || audio.state !== "running") return false;
+  if (!audio || audio.state !== "running") return;
 
   for (const [index, frequency] of [659.25, 880].entries()) {
     const start = audio.currentTime + index * 0.16;
@@ -39,10 +42,10 @@ function playChime(audio: AudioContext | null) {
     note.start(start);
     note.stop(start + 0.28);
   }
-  return true;
 }
 
 export function useNotificationInbox(accountId: string | undefined, subscriptionIds: string[], notify: (message: string) => void) {
+  const [creatorRevision, setCreatorRevision] = useState(0);
   const [accountInbox, setInbox] = useState<{ owner: string; data: Inbox } | null>(null);
   const { sendRequest, error } = useApi();
   const audio = useRef<AudioContext | null>(null);
@@ -65,12 +68,15 @@ export function useNotificationInbox(accountId: string | undefined, subscription
     const previous = seen.current;
     const items = result.data.items;
     seen.current = new Set(items.map((item) => item._id));
-    const newest = items.find((item) => !item.readAt &&
-      (previous ? !previous.has(item._id) : pushed.current.has(item._id)));
+    const arrived = items.filter((item) => previous ? !previous.has(item._id) : pushed.current.has(item._id));
+    const newest = arrived.find((item) => !item.readAt);
+    if (arrived.some((item) => item.kind && item.kind !== "new_post")) setCreatorRevision((value) => value + 1);
     pushed.current.clear();
     setInbox({ owner: accountId, data: result.data });
     if (newest) {
-      notify(newest.channelName + " published " + newest.title);
+      notify(newest.kind && newest.kind !== "new_post"
+        ? creatorEventLabel[newest.kind] + " · " + newest.title
+        : newest.channelName + " published " + newest.title);
       playChime(audio.current);
     }
   }, [accountId, notify, sendRequest]);
@@ -85,10 +91,6 @@ export function useNotificationInbox(accountId: string | undefined, subscription
       return null;
     }
   }, []);
-
-  async function testSound() {
-    if (!playChime(await enableAudio())) notify("Notification sound is unavailable in this browser.");
-  }
 
   useEffect(() => {
     if (!accountId) return;
@@ -150,10 +152,10 @@ export function useNotificationInbox(accountId: string | undefined, subscription
     else void refresh();
   }
 
-  return { inbox: accountInbox?.owner === accountId ? accountInbox?.data ?? null : null, refresh, markRead, error, testSound };
+  return { inbox: accountInbox?.owner === accountId ? accountInbox?.data ?? null : null, refresh, markRead, error, creatorRevision };
 }
 
-export default function NotificationBell({ inbox, refresh, markRead, error, testSound }: ReturnType<typeof useNotificationInbox>) {
+export default function NotificationBell({ inbox, refresh, markRead, error }: ReturnType<typeof useNotificationInbox>) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -178,16 +180,14 @@ export default function NotificationBell({ inbox, refresh, markRead, error, test
     {open && <div className="notifications-panel" id={id} ref={panel}>
       <div className="notifications-heading">
         <h2>Notifications</h2>
-        <div className="notification-actions">
-          <button type="button" onClick={() => void testSound()}>Test sound</button>
-          {unread > 0 && <button type="button" onClick={() => void markRead()}>Mark all as read</button>}
-        </div>
+        {unread > 0 && <button type="button" onClick={() => void markRead()}>Mark all as read</button>}
       </div>
       {error ? <p role="alert">{error}</p> : !inbox ? <p role="status">Loading notifications</p>
         : !inbox.items.length ? <p>No notifications yet.</p>
         : <ul>{inbox.items.map((item) => {
+          const activity = item.kind && item.kind !== "new_post" ? creatorEventLabel[item.kind] : null;
           return <li key={item._id}>
-            <Link href={(item.postType === "short" ? "/shorts?v=" : "/watch?v=") + encodeURIComponent(item.post_id)}
+            <Link href={creatorEventLink(item)}
               data-unread={!item.readAt} onClick={() => {
                 setOpen(false);
                 if (!item.readAt) void markRead({ id: item._id });
@@ -197,7 +197,7 @@ export default function NotificationBell({ inbox, refresh, markRead, error, test
               </span>
               <div className="notification-details">
                 <strong>{item.title}</strong>
-                <span>{item.channelName} ? {item.postType === "short" ? "Short" : "New post"}</span>
+                <span>{item.channelName} · {activity ?? (item.postType === "short" ? "Short" : "New post")}</span>
                 <RelativeTime timestamp={item.publishedAt} fallback={item.createdAt} />
                 {!item.readAt && <span className="sr-only">Unread</span>}
               </div>

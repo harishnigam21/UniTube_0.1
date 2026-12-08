@@ -1,3 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-export { default } from "@/component/post/CreatePost";
+export default function CreatePostPage() {
+  redirect("/post/create/upload");
+}
