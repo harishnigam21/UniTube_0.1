@@ -15,12 +15,12 @@ export const getServerSession = cache(async (): Promise<{ userInfo: UserInfo } |
   return response.data;
 });
 
-export async function serverRequest<T>(path: string): Promise<{ data: T | null; status: number }> {
+export async function serverRequest<T>(path: string, allowGuest = false): Promise<{ data: T | null; status: number }> {
   const token = await getAccessToken();
-  if (!token) return { data: null, status: 401 };
+  if (!token && !allowGuest) return { data: null, status: 401 };
   try {
     const result = await fetch(internalBackend + "/" + path, {
-      headers: { Authorization: "Bearer " + token },
+      headers: token ? { Authorization: "Bearer " + token } : undefined,
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(8000),

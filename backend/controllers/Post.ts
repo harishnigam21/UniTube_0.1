@@ -20,7 +20,7 @@ import { requireEnv } from "../config/env.js";
 //This controller  provides the post based on id, which is provided in req.params, aggregation is used to join tables and take out mix fields that will be required.
 export const getPost = async (req: Request, res: Response) => {
   const postId = new mongoose.Types.ObjectId(String(req.params.id));
-  const userId = new mongoose.Types.ObjectId(req.user.id);
+  const userId = req.user ? new mongoose.Types.ObjectId(req.user.id) : null;
   try {
     const result = await Post.aggregate([
       { $match: { _id: postId } },
@@ -169,7 +169,7 @@ const minimumViewMs = 5000;
 export const startPostView = (req: Request, res: Response) => {
   const ticket = jwt.sign({
     post: String(req.params.id),
-    viewer: req.user.id,
+    viewer: req.user?.id ?? null,
     playback: req.body.playbackId,
     eligibleAt: Date.now() + minimumViewMs,
   }, requireEnv("ACCESS_TOKEN_KEY"), {
@@ -180,6 +180,8 @@ export const startPostView = (req: Request, res: Response) => {
 
 export const recordPostView = async (req: Request, res: Response) => {
   const postId = String(req.params.id);
+  const viewer = req.user;
+  const viewerId = viewer?.id ?? null;
   const key = requireEnv("ACCESS_TOKEN_KEY");
   let claim;
   try {
@@ -192,7 +194,7 @@ export const recordPostView = async (req: Request, res: Response) => {
     });
   }
 
-  if (typeof claim === "string" || claim.post !== postId || claim.viewer !== req.user.id ||
+  if (typeof claim === "string" || claim.post !== postId || claim.viewer !== viewerId ||
       typeof claim.playback !== "string" || !Number.isSafeInteger(claim.eligibleAt)) {
     return res.status(400).json({ code: "INVALID_VIEW_TICKET", message: "Invalid playback session." });
   }
@@ -201,7 +203,7 @@ export const recordPostView = async (req: Request, res: Response) => {
     return res.status(409).json({ code: "VIEW_TOO_EARLY", message: "Keep watching to count a view.", retryAfterMs });
   }
 
-  const receiptId = [postId, req.user.id, claim.playback].join(":");
+  const receiptId = [postId, viewerId ?? "guest", claim.playback].join(":");
   const postFilter = { _id: postId, videoURL: { $type: "string" as const, $ne: "" } };
   const day = new Date(Math.floor(Date.now() / 86400000) * 86400000);
   const session = await mongoose.startSession();
@@ -224,8 +226,8 @@ export const recordPostView = async (req: Request, res: Response) => {
         await PostDailyViews.updateOne({ _id: String(post._id) + ":" + day.toISOString().slice(0, 10) }, {
           $setOnInsert: { post_id: post._id, day }, $inc: { count: 1 },
         }, { upsert: true, session });
-        if (!req.user.historyPaused) {
-          await LibraryEntry.updateOne({ user_id: req.user.id, post_id: post._id, kind: "history" },
+        if (viewer && !viewer.historyPaused) {
+          await LibraryEntry.updateOne({ user_id: viewer.id, post_id: post._id, kind: "history" },
             { $set: { updatedAt: new Date() } }, { upsert: true, session });
         }
       } else {
@@ -289,7 +291,7 @@ export const getMorePost = async (req: Request, res: Response) => {
       } },
     ]).option({ maxTimeMS: 5000 }),
     channel ? Promise.resolve([]) : Post.distinct("category").maxTimeMS(5000).exec(),
-    useInterests ? getVideoInterests(req.user.id).catch(() => null) : null,
+    useInterests && req.user ? getVideoInterests(req.user.id).catch(() => null) : null,
   ]);
 
   const data = rows.slice(0, pageSize);

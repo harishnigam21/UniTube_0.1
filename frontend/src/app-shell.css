@@ -1939,6 +1939,23 @@ body {
 .comment-composer-input input {
   min-height: 34px;
 }
+.comment-composer-controls { display: grid; gap: .5rem; margin-block-start: .55rem; }
+.comment-composer-actions, .comment-composer-submit { display: flex; align-items: center; gap: .45rem; }
+.comment-composer-actions { justify-content: space-between; }
+.comment-composer-submit > button { min-height: 36px; }
+.comment-emoji-toggle[aria-expanded="true"] { background: var(--shell-tint); }
+.comment-emoji-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(36px, 1fr));
+  gap: .2rem;
+  width: min(100%, 20rem);
+  padding: .4rem;
+  border: 1px solid var(--shell-line);
+  border-radius: 10px;
+  background: var(--shell-panel);
+}
+.comment-emoji-picker button { min-height: 36px; border-radius: 6px; font-size: 1.2rem; }
+.comment-emoji-picker button:hover, .comment-emoji-picker button:focus-visible { background: var(--shell-tint); }
 .comment-text {
   font-size: var(--ui-body);
   overflow-wrap: anywhere;

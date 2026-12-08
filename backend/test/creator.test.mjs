@@ -118,10 +118,10 @@ test("counted views increment the UTC daily total once per playback", async (t) 
   t.mock.method(User, "findById", () => query({ email: "viewer@example.com", refreshToken: "views-session", historyPaused }));
   const session = { withTransaction: (work) => work(), async endSession() {} };
   t.mock.method(mongoose, "startSession", async () => session);
-  let received = false;
-  t.mock.method(PostView, "updateOne", async () => {
-    const upsertedCount = received ? 0 : 1;
-    received = true;
+  const receipts = new Set();
+  t.mock.method(PostView, "updateOne", async ({ _id }) => {
+    const upsertedCount = receipts.has(_id) ? 0 : 1;
+    receipts.add(_id);
     return { upsertedCount };
   });
   t.mock.method(Post, "findOneAndUpdate", () => query({ _id: post, views: 7 }));
@@ -152,10 +152,38 @@ test("counted views increment the UTC daily total once per playback", async (t) 
   }
   assert.equal(updateDaily.mock.callCount(), 1);
   historyPaused = true;
-  received = false;
   const nextTicket = jwt.sign({ post, viewer, playback: "b".repeat(32), eligibleAt: Date.now() - 1 },
     process.env.ACCESS_TOKEN_KEY, { audience: "post-view" });
   assert.equal((await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ ticket: nextTicket }) })).status, 200);
   assert.equal(updateDaily.mock.callCount(), 2);
+  assert.equal(recordHistory.mock.callCount(), 1);
+
+  const guestHeaders = { "Content-Type": "application/json" };
+  const playbackId = "c".repeat(32);
+  const start = await fetch(endpoint + "/start", {
+    method: "POST", headers: guestHeaders, body: JSON.stringify({ playbackId }),
+  });
+  assert.equal(start.status, 200);
+  const { ticket: guestTicket } = await start.json();
+  const { eligibleAt } = jwt.verify(guestTicket, process.env.ACCESS_TOKEN_KEY, { audience: "post-view" });
+  const submitGuestTicket = (requestHeaders = guestHeaders) => fetch(endpoint, {
+    method: "POST", headers: requestHeaders, body: JSON.stringify({ ticket: guestTicket }),
+  });
+
+  const serverClock = t.mock.method(Date, "now", () => eligibleAt - 1);
+  const early = await submitGuestTicket();
+  assert.equal(early.status, 409);
+  assert.equal((await early.json()).code, "VIEW_TOO_EARLY");
+  serverClock.mock.mockImplementation(() => eligibleAt);
+
+  const crossAccount = await submitGuestTicket(headers);
+  assert.equal(crossAccount.status, 400);
+  for (let index = 0; index < 2; index++) {
+    const response = await submitGuestTicket();
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { views: 7 });
+  }
+  assert.ok(receipts.has(post + ":guest:" + playbackId));
+  assert.equal(updateDaily.mock.callCount(), 3);
   assert.equal(recordHistory.mock.callCount(), 1);
 });

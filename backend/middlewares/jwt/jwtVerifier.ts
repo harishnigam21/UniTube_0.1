@@ -36,4 +36,9 @@ const jwtVerifier: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+export const optionalJwtVerifier: RequestHandler = (req, res, next) => {
+  if (!req.get("Authorization")) return next();
+  return jwtVerifier(req, res, next);
+};
+
 export default jwtVerifier;

@@ -1,5 +1,6 @@
 "use client";
 
+import useRequireSignIn from "@/hooks/useRequireSignIn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bookmark, X } from "lucide-react";
 import Link from "next/link";
@@ -9,6 +10,7 @@ import type { SaveOptions } from "@/library";
 export default function SavePost({ postId, short, renderTrigger }: {
   postId: string; short?: boolean; renderTrigger?: (open: () => void) => ReactNode;
 }) {
+  const requireSignIn = useRequireSignIn();
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState(false);
   const [options, setOptions] = useState<SaveOptions>();
@@ -21,7 +23,7 @@ export default function SavePost({ postId, short, renderTrigger }: {
   }, [active]);
 
   async function open() {
-    if (busy) return;
+    if (busy || !requireSignIn()) return;
     setActive(true);
     setBusy(true);
     setOptions(undefined);

@@ -31,7 +31,7 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
   const requestGeneration = useRef(0);
   const [cursor, setCursor] = useState<string | null>(initialFeed?.nextCursor ?? null);
   const [items, setVideos] = useState<VideoSummary[]>(initialFeed?.data ?? []);
-  const [state, setState] = useState<"loading" | "ready" | "error" | "guest">(initialFeed ? "ready" : "loading");
+  const [state, setState] = useState<"loading" | "ready" | "error">(initialFeed ? "ready" : "loading");
   const [moreLoading, setMoreLoading] = useState(false);
   const [moreError, setMoreError] = useState(false);
 
@@ -47,7 +47,6 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
       dispatch(setCategories({ categories: initialFeed.categories }));
       return;
     }
-    if (!signedIn) { setState("guest"); return; }
     let active = true;
     requestGeneration.current += 1;
     setMoreLoading(false);
@@ -58,7 +57,7 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
     sendRequest<VideoFeed>("posts?" + filterKey, "GET", null, {}, false).then((result) => {
       if (!active) return;
       if (!result.success) {
-        setState([401, 403, 421].includes(result.status) && !signedIn ? "guest" : "error");
+        setState("error");
         return;
       }
       setVideos(result.data.data);
@@ -68,7 +67,7 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
       setState("ready");
     });
     return () => { active = false; };
-  }, [dispatch, filterKey, initialFeed, sendRequest, signedIn]);
+  }, [dispatch, filterKey, initialFeed, sendRequest]);
 
   async function loadMore() {
     if (!cursor || moreLoading) return;
@@ -101,7 +100,6 @@ export default function Home({ filterKey, initialFeed, category, type, query, sh
         <h1 className={mixedFeed ? "home-section-title" : undefined}>{mixedFeed && <Sparkles aria-hidden="true" />}{title}</h1>
       </div>
       {state === "loading" ? mixedFeed ? <HomeFeedSkeleton showHeading={false} /> : <PageSkeleton label="Loading videos" shorts={type === "short"} showHeading={false} />
-        : state === "guest" ? <div className="feed-empty"><Film size={38} /><h2>Sign in to watch and explore</h2><Link className="action-button" href="/login">Sign in</Link></div>
         : state === "error" ? <div className="feed-empty" role="alert"><Film size={38} /><h2>Videos couldn’t load</h2><button className="action-button" onClick={() => window.location.reload()}>Try again</button></div>
         : items.length === 0 ? <>{shortsShelf}<div className="feed-empty"><Clapperboard size={38} /><h2>{query ? "No matching videos" : "No videos here yet"}</h2>{query ? <Link href="/" className="action-button">Browse all videos</Link> : signedIn && <Link href="/post/create" className="action-button">Create a post</Link>}</div></>
         : <>

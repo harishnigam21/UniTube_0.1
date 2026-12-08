@@ -9,6 +9,8 @@ import app from "../dist/app.js";
 import EmailCode from "../dist/models/EmailCode.js";
 import Users from "../dist/models/User.js";
 import Post from "../dist/models/Post.js";
+import Comment from "../dist/models/Comment.js";
+
 import { sessionHash } from "../dist/config/session.js";
 
 const id = "507f1f77bcf86cd799439011";
@@ -125,6 +127,27 @@ test("session renewal, revoked access, and protected route coverage", async (t) 
   assert.equal(page.data.length, 1);
   assert.equal(page.nextCursor, madeAt.toISOString() + "|" + rows[0]._id);
   assert.deepEqual(page.categories, ["Travel"]);
+  const guestFeed = await request("/posts?type=video&limit=1&personalized=1");
+  assert.equal(guestFeed.status, 200);
+  assert.deepEqual(await guestFeed.json(), page);
+
+  const detailAggregate = t.mock.method(Post, "aggregate", async () => [rows[0]]);
+  const guestPost = await request("/post/" + id);
+  assert.equal(guestPost.status, 200);
+  assert.equal((await guestPost.json()).data.title, rows[0].title);
+  detailAggregate.mock.restore();
+
+  t.mock.method(Post, "exists", async () => ({ _id: id }));
+  t.mock.method(Comment, "aggregate", async () => []);
+  const guestComments = await request("/comment/" + id);
+  assert.equal(guestComments.status, 200);
+  assert.deepEqual((await guestComments.json()).data, []);
+
+  for (const [method, path] of protectedRoutes.filter(([method]) => method !== "GET")) {
+    const response = await request(path, { method });
+    assert.equal(response.status, 401, method + " " + path);
+    assert.equal((await response.json()).code, "AUTH_REQUIRED");
+  }
   assert.equal((await request("/posts?cursor=invalid", { headers: auth(renewed.acTk) })).status, 400);
 
   const authorization = auth(renewed.acTk);

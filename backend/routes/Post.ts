@@ -1,7 +1,7 @@
 import express, { type RequestHandler } from "express";
 import mongoose from "mongoose";
 import { createPost, deletePost, getPost, updatePost, getMorePost, getVideoJob, startPostView, recordPostView } from "../controllers/Post.js";
-import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
+import jwtVerifier, { optionalJwtVerifier } from "../middlewares/jwt/jwtVerifier.js";
 import { imageUpload, upload } from "../middlewares/multer/Upload.js";
 import { discardUploads } from "../utils/uploadFiles.js";
 
@@ -106,10 +106,10 @@ const validateFeed: RequestHandler = (req, res, next) => {
 };
 
 router.route("/post/:id")
-  .get(jwtVerifier, getPost)
+  .get(optionalJwtVerifier, getPost)
   .delete(jwtVerifier, deletePost)
   .patch(jwtVerifier, legacyUpload(uploadThumbnail), validatePostBody(false), updatePost);
-router.post("/post/:id/view/start", jwtVerifier, (req, res, next) => {
+router.post("/post/:id/view/start", optionalJwtVerifier, (req, res, next) => {
   const playbackId = req.body?.playbackId;
   if (typeof playbackId !== "string" || !/^[a-f0-9]{32}$/.test(playbackId)) {
     return res.status(400).json({ message: "Invalid playback ID." });
@@ -117,7 +117,7 @@ router.post("/post/:id/view/start", jwtVerifier, (req, res, next) => {
   next();
 }, startPostView);
 
-router.post("/post/:id/view", jwtVerifier, (req, res, next) => {
+router.post("/post/:id/view", optionalJwtVerifier, (req, res, next) => {
   const ticket = req.body?.ticket;
   if (typeof ticket !== "string" || ticket.length > 1024 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(ticket)) {
     return res.status(400).json({ message: "Invalid playback ticket." });
@@ -125,7 +125,7 @@ router.post("/post/:id/view", jwtVerifier, (req, res, next) => {
   next();
 }, recordPostView);
 
-router.get("/posts", jwtVerifier, validateFeed, getMorePost);
+router.get("/posts", optionalJwtVerifier, validateFeed, getMorePost);
 router.get("/post-jobs/:id", jwtVerifier, getVideoJob);
 router.post("/create_post", jwtVerifier, legacyUpload(uploadPost), validatePostBody(true), createPost);
 

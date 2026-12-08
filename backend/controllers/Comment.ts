@@ -12,7 +12,7 @@ import mongoose from "mongoose";
 export const getComment = async (req: Request, res: Response) => {
   try {
     if (!await Post.exists({ _id: req.params.id })) return res.status(404).json({ message: "Post not found." });
-    const authorId = new mongoose.Types.ObjectId(req.user.id);
+    const authorId = req.user ? new mongoose.Types.ObjectId(req.user.id) : null;
     type CommentNode = { _id: mongoose.Types.ObjectId; parent_id?: mongoose.Types.ObjectId; replies: CommentNode[] };
     const allComment = await Comment.aggregate<CommentNode>([
       {

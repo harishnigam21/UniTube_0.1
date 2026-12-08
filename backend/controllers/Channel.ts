@@ -42,8 +42,8 @@ export const getChannel = async (req: Request, res: Response) => {
     data: {
       ...details,
       user,
-      isOwner: String(user_id) === req.user.id,
-      isSubscribed: subscribers?.some((id) => String(id) === req.user.id) ?? false,
+      isOwner: String(user_id) === req.user?.id,
+      isSubscribed: subscribers?.some((id) => String(id) === req.user?.id) ?? false,
       subscribers: subscribers?.length ?? 0,
       totalPosts: total ? [{ count: total }] : [],
       ...page(recent),

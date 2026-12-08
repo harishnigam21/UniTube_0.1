@@ -1,25 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import useRequireSignIn from "@/hooks/useRequireSignIn";
 import { Clock, ListPlus, Share2 } from "lucide-react";
 import { apiRequest } from "@/apiClient";
 import { usePageContext } from "@/navigation";
-import { useAppSelector } from "@/store/hooks";
 import SavePost from "@/component/library/SavePost";
 import ActionMenu, { type MenuAction } from "./ActionMenu";
 
 export default function PostCardMenu({ postId, postType, title, actions = [], inWatchLater }: {
   postId: string; postType: string; title: string; actions?: MenuAction[]; inWatchLater?: boolean;
 }) {
-  const router = useRouter();
+  const requireSignIn = useRequireSignIn();
   const { handleNewMessage } = usePageContext();
-  const signedIn = useAppSelector((store) => store.user.loginStatus);
   const id = encodeURIComponent(postId);
   const href = (postType === "short" ? "/shorts?v=" : "/watch?v=") + id;
-  const requireLogin = (action: () => void) => {
-    if (signedIn) action();
-    else router.push("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
-  };
 
   async function share() {
     try {
@@ -35,6 +29,7 @@ export default function PostCardMenu({ postId, postType, title, actions = [], in
   }
 
   async function watchLater() {
+    if (!requireSignIn()) return;
     const result = await apiRequest("library/watch-later/" + id, "PUT", { saved: true });
     if (result.success) handleNewMessage("Saved to Watch later.", "success");
     else handleNewMessage(result.error, "error");
@@ -43,8 +38,8 @@ export default function PostCardMenu({ postId, postType, title, actions = [], in
   return <SavePost postId={postId} renderTrigger={(open) => <ActionMenu
     placement="floating" label={"Actions for " + title} actions={[
       { label: "Share", icon: <Share2 size={17} />, onClick: () => void share() },
-      { label: "Add to playlist", icon: <ListPlus size={17} />, onClick: () => requireLogin(open) },
-      ...(!inWatchLater ? [{ label: "Add to Watch later", icon: <Clock size={17} />, onClick: () => requireLogin(() => void watchLater()) }] : []),
+      { label: "Add to playlist", icon: <ListPlus size={17} />, onClick: open },
+      ...(!inWatchLater ? [{ label: "Add to Watch later", icon: <Clock size={17} />, onClick: (): void => { void watchLater(); } }] : []),
       ...actions,
     ]} />} />;
 }

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
 import useApi from "@/hooks/Api";
-import { useAppSelector } from "@/store/hooks";
 import { usePageContext } from "@/navigation";
 import type { VideoDetail, VideoFeed, VideoSummary } from "@/types";
 import Loading from "../other/Loading";
@@ -29,7 +28,6 @@ function clipsFrom(feed: VideoFeed | null, initialId: string | null): Clip[] {
 }
 
 export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: { initialId: string | null; initialFeed: VideoFeed | null; initialVideo: VideoDetail | null }) {
-  const signedIn = useAppSelector((state) => state.user.loginStatus);
   const { setSidebarToggle } = usePageContext();
   const { sendRequest } = useApi();
   const [clips, setClips] = useState(() => clipsFrom(initialFeed, initialId));
@@ -52,7 +50,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
   }, [setSidebarToggle]);
 
   useEffect(() => {
-    if (initialFeed || !signedIn) return;
+    if (initialFeed) return;
     let current = true;
     sendRequest<VideoFeed>(feedQuery, "GET", null, {}, false).then((result) => {
       if (!current) return;
@@ -65,7 +63,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
       setLoading(false);
     });
     return () => { current = false; };
-  }, [initialFeed, initialId, sendRequest, signedIn]);
+  }, [initialFeed, initialId, sendRequest]);
 
   useEffect(() => {
     const root = viewport.current;
@@ -77,7 +75,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
     }, { root, threshold: .65 });
     for (const slide of root.querySelectorAll("[data-clip]")) observer.observe(slide);
     return () => observer.disconnect();
-  }, [clips, signedIn]);
+  }, [clips]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -128,7 +126,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
     }
     container.addEventListener("fullscreenchange", restorePosition);
     return () => container.removeEventListener("fullscreenchange", restorePosition);
-  }, [index, signedIn]);
+  }, [index]);
 
   function handleKeys(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
@@ -139,8 +137,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
 
   return (
     <section className="shorts-page" aria-label="Shorts">
-      {!signedIn ? <div className="feed-empty"><h2>Sign in to watch Shorts</h2><Link className="action-button" href={"/login?next=" + encodeURIComponent(initialId ? "/shorts?v=" + initialId : "/shorts")}>Sign in</Link></div>
-        : clips.length === 0 ? loading ? <ShortsSkeleton />
+      {clips.length === 0 ? loading ? <ShortsSkeleton />
         : <div className="feed-empty" role={error ? "alert" : undefined}><h2>{error ? "Shorts couldn’t load" : "No shorts yet"}</h2>{error && <button className="action-button" type="button" onClick={() => window.location.reload()}>Try again</button>}</div>
         : <div className="shorts-viewer" ref={viewer} onKeyDown={handleKeys}>
           <div className="shorts-navigation" role="group" aria-label="Switch shorts">

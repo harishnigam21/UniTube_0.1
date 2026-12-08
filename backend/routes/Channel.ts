@@ -1,7 +1,7 @@
 import express, { type RequestHandler } from "express";
 import mongoose from "mongoose";
 import { createChannel, deleteChannel, getChannel, getChannels, subscriberToggle, updateChannel, validateHandler } from "../controllers/Channel.js";
-import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
+import jwtVerifier, { optionalJwtVerifier } from "../middlewares/jwt/jwtVerifier.js";
 import { imageUpload } from "../middlewares/multer/Upload.js";
 import { discardUploads } from "../utils/uploadFiles.js";
 
@@ -78,7 +78,7 @@ const validateUpdate: RequestHandler = (req, res, next) => {
 };
 
 router.get("/my_channels", jwtVerifier, getChannels);
-router.get("/channel/:handler", jwtVerifier, getChannel);
+router.get("/channel/:handler", optionalJwtVerifier, getChannel);
 router.post("/create_channel", jwtVerifier, legacyUpload(uploadPicture), validateCreate, createChannel);
 router.delete("/delete_channel/:id", jwtVerifier, deleteChannel);
 router.patch("/update_channel/:id", jwtVerifier, validateUpdate, updateChannel);

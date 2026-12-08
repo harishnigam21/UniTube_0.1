@@ -1,7 +1,7 @@
 import express, { type RequestHandler } from "express";
 import mongoose from "mongoose";
 import { deleteComment, getComment, postComment, updateComment } from "../controllers/Comment.js";
-import jwtVerifier from "../middlewares/jwt/jwtVerifier.js";
+import jwtVerifier, { optionalJwtVerifier } from "../middlewares/jwt/jwtVerifier.js";
 
 const router = express.Router();
 router.param("id", (_req, res, next, id: string) => {
@@ -27,7 +27,7 @@ function validateText(field: "commentText" | "txt"): RequestHandler {
 }
 
 router.route("/comment/:id")
-  .get(jwtVerifier, getComment)
+  .get(optionalJwtVerifier, getComment)
   .post(jwtVerifier, validateText("commentText"), postComment)
   .patch(jwtVerifier, validateText("txt"), updateComment)
   .delete(jwtVerifier, deleteComment);

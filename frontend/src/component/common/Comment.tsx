@@ -1,3 +1,4 @@
+import useRequireSignIn from "@/hooks/useRequireSignIn";
 import type { Notify } from "@/navigation";
 import type { CommentData } from "@/types";
 import { useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { BiSolidDislike, BiSolidLike } from "react-icons/bi";
 import { millifyNum } from "../../utils/millify";
 import useApi from "../../hooks/Api";
 export default function Comment({ comm, postid, handleNewMessage }: { comm: CommentData; postid: string; handleNewMessage: Notify }) {
+  const requireSignIn = useRequireSignIn();
   const { sendRequest } = useApi();
   const dispatch = useDispatch();
   //ref for like and dislike
@@ -60,9 +62,10 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
       }
     });
   };
-  const handleReport = async () => {}; //TODO:Complete it later, currently not necessary
+  const handleReport = () => { requireSignIn(); }; //TODO:Complete it later, currently not necessary
   //send request to update comment like by sending comment id, on successful update redux slice will also update
   const handleLike = async () => {
+    if (!requireSignIn()) return;
     await sendRequest(`clike/${comm._id}`, "PATCH").then((result) => {
       const data = result?.data;
       if (result && result.success) {
@@ -88,6 +91,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
   };
   //send request to update comment dislike by sending comment id, on successful update redux slice will also update
   const handleDisLike = async () => {
+    if (!requireSignIn()) return;
     await sendRequest(`cdislike/${comm._id}`, "PATCH").then((result) => {
       const data = result?.data;
       if (result && result.success) {
@@ -156,7 +160,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
           </div>
           <small
             className="font-medium icon"
-            onClick={() => setToggleReply((prev) => !prev)}
+            onClick={() => { if (requireSignIn()) setToggleReply((prev) => !prev); }}
           >
             Reply
           </small>

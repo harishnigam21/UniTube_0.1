@@ -1,3 +1,4 @@
+import useRequireSignIn from "@/hooks/useRequireSignIn";
 import type { Notify } from "@/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export default function VideoInteractiveBar({ channelid, postid, channelPicture, channelHandler, channelName, subscriber, isSubscribed, likes, isliked, isDisLiked, handleNewMessage, onOpenComments }: Props) {
+  const requireSignIn = useRequireSignIn();
   const dispatch = useAppDispatch();
   const [reactions, setReactions] = useState({ likes: likes ?? 0, liked: Boolean(isliked), disliked: Boolean(isDisLiked) });
   const [subscription, setSubscription] = useState({ count: subscriber ?? 0, active: Boolean(isSubscribed) });
@@ -79,7 +81,7 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
   }, [onOpenComments]);
 
   async function react(kind: "like" | "dislike") {
-    if (loading) return;
+    if (loading || !requireSignIn()) return;
     const result = await sendRequest<{ likes: number; status: boolean }>(kind + "/" + postid, "PATCH", null, {}, false);
     if (!result.success) { handleNewMessage(result.error, "error"); return; }
     const { likes: count, status } = result.data;
@@ -91,7 +93,7 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
   }
 
   async function subscribe() {
-    if (!channelid || loading) return;
+    if (!channelid || loading || !requireSignIn()) return;
     const result = await sendRequest<{ subscriber: number; status: boolean }>("new_subscriber/" + channelid, "PATCH", null, {}, false);
     if (result.success) {
       setSubscription({ count: result.data.subscriber, active: result.data.status });
