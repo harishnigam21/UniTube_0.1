@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import RelativeTime from "@/component/common/RelativeTime";
 import { creatorEventLabel, creatorEventLink, type CreatorDashboard } from "@/creatorDashboard";
 import { usePageContext } from "@/navigation";
+import ActivityChart, { chartTypes, type ChartType } from "./ActivityChart";
 
 const activityMetrics = {
   views: "Views",
@@ -17,7 +18,6 @@ const activityMetrics = {
 };
 
 const number = new Intl.NumberFormat("en-IN");
-const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 type StudioSection = "graph" | "activity" | null;
 
 function StudioFilters({ overview, pending, section, navigate }: {
@@ -94,6 +94,7 @@ export default function Main({ dashboard, section }: { dashboard: CreatorDashboa
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [metric, setMetric] = useState<keyof typeof activityMetrics>("views");
+  const [chartType, setChartType] = useState<ChartType>("bar");
   const { channels, overview } = dashboard;
 
   useEffect(() => {
@@ -118,8 +119,6 @@ export default function Main({ dashboard, section }: { dashboard: CreatorDashboa
     ["Subscribers", channel.subscribers], ["Views", totals.views], ["Posts", totals.posts],
     ["Likes", totals.likes], ["Dislikes", totals.dislikes], ["Comments", totals.comments],
   ] as const;
-  const highest = Math.max(1, ...daily.map((day) => day[chartMetric]));
-  const dateStep = Math.max(1, Math.ceil(daily.length / 4));
 
   function sectionLink(next: StudioSection, page = 1) {
     const params = new URLSearchParams({ channel: channel._id });
@@ -170,27 +169,14 @@ export default function Main({ dashboard, section }: { dashboard: CreatorDashboa
             {Object.entries(activityMetrics).filter(([key]) => !postScoped || (key !== "subscribers" && key !== "unsubscribes"))
               .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
+          <select aria-label="Chart type" value={chartType} onChange={(event) => setChartType(event.target.value as ChartType)}>
+            {Object.entries(chartTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
           {!section && <Link className="solid-secondary" href={sectionLink("graph")}>Expand graph</Link>}
           </div>
         </div>
-        <div className="studio-chart-scroll">
-        <ol className="studio-chart" style={{ gridTemplateColumns: `repeat(${daily.length}, minmax(${daily.length > 21 ? "10px" : "0"}, 1fr))` }}
-          aria-label={activityMetrics[chartMetric] + " per day"}>
-          {daily.map((day, index) => {
-            const date = dateLabel.format(new Date(day.date));
-            const count = day[chartMetric];
-            return <li key={day.date} title={date + " · " + number.format(count)}>
-              <span className="sr-only">{date}, {number.format(count)}</span>
-              <div className="studio-bar-track" aria-hidden="true">
-                <div className="studio-bar" style={{ height: count ? `max(3px, ${100 * count / highest}%)` : "0" }} />
-              </div>
-              <span className="studio-chart-date" aria-hidden="true">
-                {index === daily.length - 1 || (index % dateStep === 0 && daily.length - 1 - index >= dateStep / 2) ? date : ""}
-              </span>
-            </li>;
-          })}
-        </ol>
-        </div>
+        <ActivityChart type={chartType} metric={activityMetrics[chartMetric]}
+          data={daily.map((day) => ({ date: day.date, count: day[chartMetric] }))} />
         {chartMetric === "views" && <p className="studio-note">
           {number.format(daily.reduce((total, day) => total + day.views, 0))} tracked views in this range. Daily history starts when view analytics was enabled.
         </p>}
