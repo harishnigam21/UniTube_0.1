@@ -12,6 +12,8 @@ The feed and channel queries use compound indexes declared in the models. Apply 
 
 Run `npm test` separately in `backend` and `frontend` for session and retry regression tests.
 
+For a frontend behind a reverse proxy, set `FRONTEND_ORIGIN` in the **frontend server** environment to the public URL origin, such as `https://unitube.example.com`. Next.js uses it for same-origin API requests and secure access cookies even when the upstream connection uses HTTP. Express separately uses `FRONTEND_HOST` for its CORS allowlist.
+
 ## Account verification and recovery
 
 1. Enable Phone and Google providers in the same Firebase project. Configure the web app's authorized domains, the Phone provider's SMS regions and billing. Use an authorized HTTPS dev or staging host to test real SMS. Firebase does not support `localhost` as a hosted domain for web phone auth. The form currently accepts Indian mobile numbers and sends them as `+91` E.164 numbers. See [Firebase phone sign-in](https://firebase.google.com/docs/auth/web/phone-auth) and [Firebase Google sign-in](https://firebase.google.com/docs/auth/web/google-signin).
