@@ -102,7 +102,7 @@ export default function CreateChannel() {
         setChannelHandler("");
         setChannelPicture(null);
         setPreview({ picture: "" });
-        handleNewMessage("Channel created.");
+        handleNewMessage("Channel created.", "success");
         navigate(`/channel/${data.data.channelHandler}`);
       }
     } catch (error) {
@@ -161,9 +161,9 @@ export default function CreateChannel() {
             }} />
             <button type="button" className="solid-secondary" disabled={HandlerLoading} onClick={checkhandlerAvailabilty}>{HandlerLoading && <Loading small />}{HandlerLoading ? "Checking…" : "Check availability"}</button>
           </div>
-          {handlerAvailability !== "na" && <p role="status">{handlerAvailability === "yes" ? "Handle is available." : "This handle is taken."}</p>}
+          {handlerAvailability !== "na" && <p role="status" data-feedback={handlerAvailability === "yes" ? "success" : "warning"}>{handlerAvailability === "yes" ? "Handle is available." : "This handle is taken."}</p>}
         </div>
-        {showInfo.status && <p role={showInfo.color === "red" ? "alert" : "status"} className={showInfo.color === "red" ? "form-error" : undefined}>{showInfo.message}</p>}
+        {showInfo.status && <p role={showInfo.color === "red" ? "alert" : "status"} data-feedback={showInfo.color === "red" ? "error" : "success"}>{showInfo.message}</p>}
         <UploadProgress percent={progress} label="Channel picture" completionLabel="Creating channel" />
         <footer className="upload-actions">
           <Link href="/channel/view" className="solid-secondary">Cancel</Link>

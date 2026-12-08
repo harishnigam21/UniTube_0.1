@@ -332,7 +332,7 @@ export default function VideoPlayer({
       {showPoster && <ImageWithFallback className="media-poster" src={poster && stillThumbnailUrl(poster)} name={title} />}
       {short && !ready && <><ShortStageSkeleton /><span role="status" className="sr-only">Loading video</span></>}
       {!short && (buffering
-        ? <div className="watch-player-status" role="status" aria-label="Buffering video"><Loading /></div>
+        ? <div className="watch-player-status" role="status" data-feedback="info" aria-label="Buffering video"><Loading /></div>
         : failed ? <div className="watch-player-status" role="alert">Video couldn’t play. Press Play to try again.</div>
         : !playing && <div className="watch-player-center" aria-hidden="true">
           {playText === "Replay" ? <RotateCcw size={26} /> : <Play size={26} fill="currentColor" />}

@@ -7,7 +7,8 @@ type Context = { params: Promise<{ action: string }> };
 
 async function forward(request: Request, { params }: Context) {
   const { action } = await params;
-  const expected = action === "refresh" ? "GET" : action === "login" || action === "logout" ? "POST" : null;
+  const takesBody = ["login", "google_login", "register", "forgot_password", "email_code"].includes(action);
+  const expected = action === "refresh" ? "GET" : takesBody || action === "logout" ? "POST" : null;
   const headers = { "Cache-Control": "no-store" };
   if (!expected) return Response.json({ message: "Unknown auth action." }, { status: 404, headers });
   if (request.method !== expected) {
@@ -17,7 +18,7 @@ async function forward(request: Request, { params }: Context) {
 
   const forwarded = new Headers();
   const contentType = request.headers.get("content-type");
-  if (contentType && action === "login") forwarded.set("Content-Type", contentType);
+  if (contentType && takesBody) forwarded.set("Content-Type", contentType);
   if (action === "logout") {
     const refresh = (await cookies()).get(refreshCookie)?.value;
     if (refresh) forwarded.set("Cookie", refreshCookie + "=" + encodeURIComponent(refresh));
@@ -32,13 +33,13 @@ async function forward(request: Request, { params }: Context) {
     const options: RequestInit & { duplex?: "half" } = {
       method: expected,
       headers: forwarded,
-      ...(action === "login" && request.body ? { body: request.body, duplex: "half" as const } : {}),
+      ...(takesBody && request.body ? { body: request.body, duplex: "half" as const } : {}),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
     };
     const upstream = await fetch(internalBackend + "/" + (action === "refresh" ? "session" : action), options);
-    if (action === "login" && upstream.ok) {
+    if (["login", "google_login", "register"].includes(action) && upstream.status === 200) {
       const { actk, ...profile } = await upstream.json();
       if (typeof actk !== "string" || !accessCookieOptions(request, actk).maxAge) {
         return Response.json({ message: "Invalid session response." }, { status: 502, headers });
@@ -52,7 +53,7 @@ async function forward(request: Request, { params }: Context) {
     const type = upstream.headers.get("content-type");
     if (type) outgoing.set("Content-Type", type);
     const response = new NextResponse(upstream.body, { status: upstream.status, headers: outgoing });
-    if (action === "logout" && upstream.ok) response.cookies.set(accessCookie, "", accessCookieOptions(request));
+    if ((action === "logout" || action === "forgot_password") && upstream.ok) response.cookies.set(accessCookie, "", accessCookieOptions(request));
     for (const cookie of upstream.headers.getSetCookie()) response.headers.append("Set-Cookie", cookie);
     return response;
   } catch {

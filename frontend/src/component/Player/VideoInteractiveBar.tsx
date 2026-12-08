@@ -1,3 +1,4 @@
+import type { Notify } from "@/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { MessageCircle, UserCheck, UserPlus, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
@@ -21,7 +22,7 @@ interface Props {
   isliked: boolean;
   isDisLiked: boolean;
   onOpenComments?: () => void;
-  handleNewMessage: (message: string) => void;
+  handleNewMessage: Notify;
 }
 
 export default function VideoInteractiveBar({ channelid, postid, channelPicture, channelHandler, channelName, subscriber, isSubscribed, likes, isliked, isDisLiked, handleNewMessage, onOpenComments }: Props) {
@@ -35,7 +36,7 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
   async function react(kind: "like" | "dislike") {
     if (loading) return;
     const result = await sendRequest<{ likes: number; status: boolean }>(kind + "/" + postid, "PATCH", null, {}, false);
-    if (!result.success) { handleNewMessage(result.error); return; }
+    if (!result.success) { handleNewMessage(result.error, "error"); return; }
     const { likes: count, status } = result.data;
     setReactions((previous) => ({
       likes: count ?? previous.likes,
@@ -50,7 +51,7 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
     if (result.success) {
       setSubscription({ count: result.data.subscriber, active: result.data.status });
       dispatch(setChannelSubscription({ id: channelid, active: result.data.status }));
-    } else handleNewMessage(result.error);
+    } else handleNewMessage(result.error, "error");
   }
 
   async function share() {
@@ -58,10 +59,10 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
       if (navigator.share) await navigator.share({ url: window.location.href });
       else {
         await navigator.clipboard.writeText(window.location.href);
-        handleNewMessage("Video link copied.");
+        handleNewMessage("Video link copied.", "success");
       }
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) handleNewMessage("Unable to share this video.");
+      if (!(error instanceof DOMException && error.name === "AbortError")) handleNewMessage("Unable to share this video.", "error");
     }
   }
 

@@ -1,3 +1,4 @@
+import type { Notify } from "@/navigation";
 import useMediaUpload from "@/hooks/useMediaUpload";
 import UploadProgress from "@/component/common/UploadProgress";
 import Loading from "../other/Loading";
@@ -21,7 +22,7 @@ export default function UpdatePost({
 }: {
   setShowUpdate: (value: boolean) => void;
   vid: VideoSummary;
-  handleNewMessage?: (message: string) => void;
+  handleNewMessage?: Notify;
 }) {
   const dispatch = useDispatch();
   const { setSidebarToggle } = usePageContext();
@@ -138,7 +139,7 @@ export default function UpdatePost({
       }
       setShowUpdate(false);
       dispatch(updateSelectedChannelItem({ data: result.data.data }));
-      handleNewMessage?.(result.data.message);
+      handleNewMessage?.(result.data.message, "success");
     } catch (error) {
       showInfoFunc("red", error instanceof Error ? error.message : "Upload failed.");
     } finally {

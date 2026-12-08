@@ -2,7 +2,7 @@ import { getAccessToken } from "@/server/session";
 import { internalBackend, sameOrigin } from "@/server/authConfig";
 
 const endpoints = new Set([
-  "register", "forgot_password", "posts", "post", "create_post", "post-jobs",
+  "posts", "post", "create_post", "post-jobs",
   "comment", "clike", "cdislike", "like", "dislike", "channel", "my_channels",
   "create_channel", "delete_channel", "update_channel", "notifications", "creator", "new_subscriber", "validatehandler", "media", "profile",
 ]);

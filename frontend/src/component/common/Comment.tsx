@@ -1,3 +1,4 @@
+import type { Notify } from "@/navigation";
 import type { CommentData } from "@/types";
 import { useRef, useState } from "react";
 import RelativeTime from "@/component/common/RelativeTime";
@@ -14,7 +15,7 @@ import {
 import { BiSolidDislike, BiSolidLike } from "react-icons/bi";
 import { millifyNum } from "../../utils/millify";
 import useApi from "../../hooks/Api";
-export default function Comment({ comm, postid, handleNewMessage }: { comm: CommentData; postid: string; handleNewMessage: (message: string) => void }) {
+export default function Comment({ comm, postid, handleNewMessage }: { comm: CommentData; postid: string; handleNewMessage: Notify }) {
   const { sendRequest } = useApi();
   const dispatch = useDispatch();
   //ref for like and dislike
@@ -43,7 +44,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
               updatedText: data.txt,
             }),
           );
-          handleNewMessage(data?.message);
+          handleNewMessage(data?.message, "success");
           setShowUpdateSection(false);
         }
       });
@@ -55,7 +56,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
       const data = result?.data;
       if (result && result.success) {
         dispatch(deleteItemComment({ commentIdToDelete: comm._id }));
-        handleNewMessage(data?.message || "Deleted Comment");
+        handleNewMessage(data?.message || "Deleted Comment", "success");
       }
     });
   };
@@ -81,7 +82,7 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
           }, 200);
         }
         setLike(data.likes);
-        handleNewMessage(data?.message);
+        handleNewMessage(data?.message, "success");
       }
     });
   };
@@ -106,9 +107,9 @@ export default function Comment({ comm, postid, handleNewMessage }: { comm: Comm
           }, 200);
         }
         setLike(data.likes);
-        handleNewMessage(data.message);
+        handleNewMessage(data.message, "success");
       } else {
-        handleNewMessage(result.error);
+        handleNewMessage(result.error, "error");
       }
     });
   };

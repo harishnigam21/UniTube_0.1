@@ -6,6 +6,7 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 .env.local
+/backend/*firebase-adminsdk*.json
 # Local render and browser smoke-test scratch files
 /backend/.demo-batch/
 /backend/.genshin-guide/

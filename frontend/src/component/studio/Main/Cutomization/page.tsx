@@ -38,7 +38,7 @@ export default function Customization({ channels, channelId }: { channels: Chann
       const images = await upload(sendRequest, files, { channelId: channel._id });
       const result = await sendRequest("update_channel/" + channel._id, "PATCH", images);
       if (!result.success) throw new Error(result.error);
-      handleNewMessage("Channel images updated.");
+      handleNewMessage("Channel images updated.", "success");
       navigate("/channel/" + encodeURIComponent(channel.channelHandler));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Upload failed.");

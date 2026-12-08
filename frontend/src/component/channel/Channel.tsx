@@ -51,7 +51,7 @@ export default function Channel({ initialChannel }: { initialChannel: ChannelDet
         if (result && result.success) {
           dispatch(updateSelectedChannelSubscribe({ id, count: result.data.subscriber, status: result.data.status }));
           dispatch(setChannelSubscription({ id, active: result.data.status }));
-          handleNewMessage(data?.message);
+          handleNewMessage(data?.message, "success");
         }
       },
     );
@@ -70,7 +70,7 @@ export default function Channel({ initialChannel }: { initialChannel: ChannelDet
     if (result.success) {
       dispatch(appendChannelPosts({ id: selectedChannel._id, tab, expectedCursor: cursor, posts: result.data.data, nextCursor: result.data.nextCursor }));
     } else {
-      handleNewMessage(result.error);
+      handleNewMessage(result.error, "error");
     }
   }
   const toCustomize = () => {

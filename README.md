@@ -12,6 +12,15 @@ The feed and channel queries use compound indexes declared in the models. Apply 
 
 Run `npm test` separately in `backend` and `frontend` for session and retry regression tests.
 
+## Account verification and recovery
+
+1. Enable Phone and Google providers in the same Firebase project. Configure the web app's authorized domains, the Phone provider's SMS regions and billing. Use an authorized HTTPS dev or staging host to test real SMS. Firebase does not support `localhost` as a hosted domain for web phone auth. The form currently accepts Indian mobile numbers and sends them as `+91` E.164 numbers. See [Firebase phone sign-in](https://firebase.google.com/docs/auth/web/phone-auth) and [Firebase Google sign-in](https://firebase.google.com/docs/auth/web/google-signin).
+2. Add the Firebase web app settings to the frontend environment using the names in `frontend/.env.example`. Give the API the same `FIREBASE_PROJECT_ID` with Application Default Credentials or a service account through `FIREBASE_SERVICE_ACCOUNT_JSON`. Keep service credentials server-side. See [Firebase Admin setup](https://firebase.google.com/docs/admin/setup).
+3. Set `RESEND_API_KEY`, `AUTH_EMAIL_FROM` (a sender on your verified Resend domain), and an independent random `EMAIL_OTP_SECRET` on the backend. Resend sends signup and legacy recovery codes. See [Resend email setup](https://resend.com/docs/api-reference/emails/send-email).
+4. Restart both apps. Apply rate limits at the ingress for `/api/auth/email_code`, `/api/auth/forgot_password`, `/api/auth/register` and `/api/auth/google_login` and their Express paths. MongoDB stores email code digests with a ten-minute expiry, a resend cooldown and an attempt limit.
+
+Password registration requires both a mobile and an email code. Google registration uses Google's verified email, asks for missing profile details and verifies the mobile number before creating a UniTube session. Existing password accounts can link a matching Google address after confirming their UniTube password. Password recovery uses SMS for accounts with a stored mobile number and email OTP for legacy accounts with no number. A successful reset invalidates the prior UniTube session.
+
 ## Background video processing
 
 Set `PROJECT_NAME=UniTube` and `REDIS_URL=redis://localhost:6379` in `backend/.env` to enable the BullMQ queue. Every queue key and event stream uses the project prefix, for example `UniTube:video-processing:wait`. Pick a distinct project name for each environment sharing Redis.
@@ -22,7 +31,7 @@ Uploads return a job ID while processing. The app receives updates through `/ws/
 
 ## Run locally
 
-Use Node.js 22 or newer. Install dependencies with `npm ci` in each of the `backend` and `frontend` directories.
+Use Node.js 24.12 or newer for the Firebase SDK dependencies. Install dependencies with `npm ci` in each of the `backend` and `frontend` directories.
 
 1. Copy `backend/.env.example` to `backend/.env`. Set your MongoDB connection string and use separate random secrets for the two JWT keys. MongoDB must support transactions. Use a replica set or MongoDB Atlas.
 2. Start the API with `npm run dev` from `backend`. Express defaults to port 5003.

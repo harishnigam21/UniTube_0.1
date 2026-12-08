@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify, FeedbackTone } from "@/navigation";
 import useMediaUpload from "@/hooks/useMediaUpload";
 import UploadProgress from "@/component/common/UploadProgress";
 
@@ -75,7 +76,10 @@ export default function App({ children }: { children: ReactNode }) {
   const [hideHeader, setHideHeader] = useState(false);
   const [sidebarCompacted, setSidebarCompacted] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
-  const [message, handleNewMessage] = useState("");
+  const [message, setMessage] = useState<{ text: string; tone: FeedbackTone } | null>(null);
+  const handleNewMessage = useCallback<Notify>((text, tone = "info") => {
+    setMessage(text ? { text, tone } : null);
+  }, []);
   const notifications = useNotificationInbox(signedIn ? user._id : undefined, user.subscription, handleNewMessage);
   const subscriptions = notifications.inbox?.subscriptions ?? [];
   const subscriptionListId = useId();
@@ -131,7 +135,7 @@ export default function App({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!message) return;
-    const timer = setTimeout(() => handleNewMessage(""), 3000);
+    const timer = setTimeout(() => setMessage(null), 3000);
     return () => clearTimeout(timer);
   }, [message]);
 
@@ -227,9 +231,9 @@ export default function App({ children }: { children: ReactNode }) {
       const result = await sendRequest<{ pic: string }>("profile/picture", "PATCH", { pic });
       if (!result.success) throw new Error(result.error);
       dispatch(updatePicture(result.data.pic));
-      handleNewMessage("Profile picture updated.");
+      handleNewMessage("Profile picture updated.", "success");
     } catch (error) {
-      handleNewMessage(error instanceof Error ? error.message : "Upload failed.");
+      handleNewMessage(error instanceof Error ? error.message : "Upload failed.", "error");
     } finally {
       clearProgress();
       setUploadingPicture(false);
@@ -239,7 +243,7 @@ export default function App({ children }: { children: ReactNode }) {
   async function signOut() {
     const result = await sendRequest("logout", "POST", null, {}, false);
     if (!result.success && result.status !== 401) {
-      handleNewMessage(result.error ?? "Could not sign out.");
+      handleNewMessage(result.error ?? "Could not sign out.", "error");
       return;
     }
     dispatch(changeLoginStatus({ status: false }));
@@ -458,7 +462,9 @@ export default function App({ children }: { children: ReactNode }) {
                     {channel.unread && <i className="subscription-dot" aria-hidden="true" />}
                   </Link>;
                 })}
-                {!subscriptions.length && <p>{notifications.error ? "Unable to load subscriptions." : notifications.inbox ? "No subscriptions yet." : "Loading subscriptions"}</p>}
+                {!subscriptions.length && <p role={notifications.error ? "alert" : "status"} data-feedback={notifications.error ? "error" : "info"}>
+                  {notifications.error ? "Unable to load subscriptions." : notifications.inbox ? "No subscriptions yet." : "Loading subscriptions"}
+                </p>}
               </div>
             </nav>
           )}
@@ -476,8 +482,8 @@ export default function App({ children }: { children: ReactNode }) {
         </aside>
       )}
       {message && progress === null && (
-        <p className="app-toast" role="status">
-          {message}
+        <p className="app-toast" data-feedback={message.tone} role={message.tone === "error" ? "alert" : "status"}>
+          {message.text}
         </p>
       )}
     </PageContext.Provider>

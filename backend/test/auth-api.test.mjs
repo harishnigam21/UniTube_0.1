@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
+import mongoose from "mongoose";
+import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import app from "../dist/app.js";
+import EmailCode from "../dist/models/EmailCode.js";
 import Users from "../dist/models/User.js";
 import Post from "../dist/models/Post.js";
 import { sessionHash } from "../dist/config/session.js";
@@ -15,16 +19,19 @@ const auth = (token) => ({ Authorization: "Bearer " + token });
 test("session renewal, revoked access, and protected route coverage", async (t) => {
   process.env.ACCESS_TOKEN_KEY = accessKey;
   process.env.REFRESH_TOKEN_KEY = refreshKey;
+  process.env.FIREBASE_PROJECT_ID = "unitube-auth-test";
+  process.env.EMAIL_OTP_SECRET = "test-email-otp-secret";
   const password = "Testing!123";
   const passwordHash = await bcrypt.hash(password, 4);
   let refreshToken;
   const profile = { _id: id, email: "tester@example.com", firstname: "Test", lastname: "User" };
-  const query = (resolve) => ({ select() { return this; }, async lean() { return resolve(); } });
+  const query = (resolve) => ({ collation() { return this; }, select() { return this; }, async lean() { return resolve(); } });
 
   t.mock.method(Users, "findOne", (filter) => query(() =>
-    filter.email ? { ...profile, password: passwordHash }
+    filter.email ? (filter.email === "new@example.com" ? null : { ...profile, password: passwordHash })
       : filter._id === id && filter.refreshToken.$in.includes(refreshToken) ? profile : null));
-  t.mock.method(Users, "findByIdAndUpdate", (_id, update) => query(() => {
+  t.mock.method(Users, "findOneAndUpdate", (filter, update) => query(() => {
+    assert.equal(filter.password, passwordHash);
     refreshToken = update.$set.refreshToken;
     return profile;
   }));
@@ -39,18 +46,32 @@ test("session renewal, revoked access, and protected route coverage", async (t) 
   const base = "http://127.0.0.1:" + listener.address().port;
   const request = (path, options) => fetch(base + path, options);
 
-  t.mock.method(Users, "exists", async () => null);
-  t.mock.method(Users, "create", async (payload) => {
+  const firebase = getAuth(initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID }));
+  const authTime = Math.floor(Date.now() / 1000);
+  t.mock.method(firebase, "verifyIdToken", async (token) => token === "google-fixture" ? {
+    auth_time: authTime, uid: "google-123", email: "new@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" },
+  } : {
+    auth_time: authTime, phone_number: "+919123456789", firebase: { sign_in_provider: "phone" },
+  });
+  const transaction = {};
+  t.mock.method(mongoose.connection, "transaction", async (work) => work(transaction));
+  const consume = t.mock.method(EmailCode, "findOneAndDelete", async (filter, options) => {
+    assert.equal(options.session, transaction);
+    return ["register:new@example.com", "reset:legacy@example.com"].includes(filter._id) ? { _id: filter._id } : null;
+  });
+  t.mock.method(Users, "create", async ([payload]) => {
     assert.equal(payload.email, "new@example.com");
-    assert.equal(payload.mobileno, "9123456789");
+    assert.equal(payload.mobileno, "+919123456789");
     assert.notEqual(payload.password, password);
     assert.equal(await bcrypt.compare(password, payload.password), true);
-    return { ...payload, _id: id };
+    return [{ ...payload, _id: id }];
   });
   const registration = await request("/register", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ firstname: "New", lastname: "User", gender: "other", dob: "01-01-1995",
-      email: "NEW@example.com", mobileno: "9123456789", password, cnfPassword: password }),
+      email: "NEW@example.com", mobileno: "+919123456789", password, cnfPassword: password,
+      phoneToken: "fixture", emailCode: "123456" }),
   });
   assert.equal(registration.status, 201);
 
@@ -124,10 +145,41 @@ test("session renewal, revoked access, and protected route coverage", async (t) 
   assert.equal((await request("/refresh", { headers: { Cookie: cookie } })).status, 401);
   const rejected = await request("/posts", { headers: auth(renewed.acTk) });
   assert.equal((await rejected.json()).code, "SESSION_EXPIRED");
-  assert.equal((await request("/forgot_password", { method: "POST" })).status, 501);
+  assert.equal((await request("/forgot_password", { method: "POST" })).status, 422);
 
   const malformed = await request("/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
   assert.equal(malformed.status, 400);
   assert.equal((await malformed.json()).message, "Invalid JSON body.");
   assert.equal((await request("/", { headers: { Origin: "https://unexpected.invalid" } })).status, 403);
+
+  const post = (path, body) => request(path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const originalFind = Users.findOne;
+  t.mock.method(Users, "findOne", (filter) => filter.googleUid ? query(() => null) :
+    filter.email === "legacy@example.com" ? query(() => ({ ...profile, mobileno: undefined })) :
+    filter.email === "mobile@example.com" ? query(() => ({ ...profile, mobileno: "9123456789" })) :
+    originalFind(filter));
+  const reset = { password, cnfPassword: password };
+  const updates = t.mock.method(Users, "updateOne", async (filter, update) => {
+    assert.equal(update.$unset.refreshToken, "");
+    assert.notEqual(update.$set.password, password);
+    if (filter.mobileno) {
+      assert.equal(filter.mobileno, "9123456789");
+      assert.equal(update.$set.mobileno, "+919123456789");
+      assert.equal(update.$set.lastPhoneReset, authTime);
+      assert.deepEqual(filter.$or[1], { lastPhoneReset: { $lt: authTime } });
+    }
+    return { modifiedCount: 1 };
+  });
+  const before = consume.mock.callCount();
+  assert.equal((await post("/forgot_password", { ...reset, email: "mobile@example.com", emailCode: "123456" })).status, 422);
+  assert.equal(consume.mock.callCount(), before);
+  assert.equal((await post("/forgot_password", { ...reset, email: "mobile@example.com", phoneToken: "fixture" })).status, 200);
+  assert.equal((await post("/forgot_password", { ...reset, email: "legacy@example.com", emailCode: "123456" })).status, 200);
+  assert.equal(updates.mock.callCount(), 2);
+  const google = await post("/google_login", { googleToken: "google-fixture" });
+  assert.equal(google.status, 202);
+  assert.deepEqual(await google.json(), { action: "complete_profile" });
+  assert.equal(google.headers.get("set-cookie"), null);
 });

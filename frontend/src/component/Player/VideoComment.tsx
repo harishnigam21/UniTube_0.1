@@ -1,3 +1,4 @@
+import type { Notify } from "@/navigation";
 import { useEffect, useState } from "react";
 import { useAppSelector, useAppDispatch } from "@/store/hooks";
 import { millifyNum } from "../../utils/millify";
@@ -10,7 +11,7 @@ import useApi from "../../hooks/Api";
 
 interface Props {
   postid: string;
-  handleNewMessage: (message: string) => void;
+  handleNewMessage: Notify;
   short?: boolean;
   initialComments?: CommentData[] | null;
 }

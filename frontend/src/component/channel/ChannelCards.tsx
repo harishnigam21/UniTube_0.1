@@ -1,3 +1,4 @@
+import type { Notify } from "@/navigation";
 import Loading from "@/component/other/Loading";
 import { useState } from "react";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import { deleteChannelID } from "@/store/Slices/userSlice";
 import { deleteChannel } from "@/store/Slices/channelSlice";
 import useApi from "@/hooks/Api";
 
-export default function ChannelCards({ channel, handleNewMessage }: { channel: ChannelSummary; handleNewMessage: (message: string) => void }) {
+export default function ChannelCards({ channel, handleNewMessage }: { channel: ChannelSummary; handleNewMessage: Notify }) {
   const dispatch = useAppDispatch();
   const { loading, sendRequest } = useApi();
   const [confirming, setConfirming] = useState(false);
@@ -20,9 +21,9 @@ export default function ChannelCards({ channel, handleNewMessage }: { channel: C
     if (result.success) {
       dispatch(deleteChannelID({ id: result.data.data }));
       dispatch(deleteChannel({ id: result.data.data }));
-      handleNewMessage(result.data.message);
+      handleNewMessage(result.data.message, "success");
     } else {
-      handleNewMessage(result.error);
+      handleNewMessage(result.error, "error");
     }
   }
 

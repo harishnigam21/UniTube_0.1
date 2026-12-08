@@ -141,7 +141,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
     <section className="shorts-page" aria-label="Shorts">
       {!signedIn ? <div className="feed-empty"><h2>Sign in to watch Shorts</h2><Link className="action-button" href={"/login?next=" + encodeURIComponent(initialId ? "/shorts?v=" + initialId : "/shorts")}>Sign in</Link></div>
         : clips.length === 0 ? loading ? <ShortsSkeleton />
-        : <div className="feed-empty"><h2>{error ? "Shorts couldn’t load" : "No shorts yet"}</h2>{error && <button className="action-button" type="button" onClick={() => window.location.reload()}>Try again</button>}</div>
+        : <div className="feed-empty" role={error ? "alert" : undefined}><h2>{error ? "Shorts couldn’t load" : "No shorts yet"}</h2>{error && <button className="action-button" type="button" onClick={() => window.location.reload()}>Try again</button>}</div>
         : <div className="shorts-viewer" ref={viewer} onKeyDown={handleKeys}>
           <div className="shorts-navigation" role="group" aria-label="Switch shorts">
             <button type="button" className="icon-button" aria-label="Previous short" disabled={index <= 0} onClick={() => move(-1)}><ArrowUp size={20} /></button>
@@ -158,7 +158,7 @@ export default function ShortsPlayer({ initialId, initialFeed, initialVideo }: {
               </div>
             </article>)}
           </div>
-          {moreLoading && <p className="shorts-more" role="status"><Loading small /> Loading more shorts…</p>}
+          {moreLoading && <p className="shorts-more" role="status" data-feedback="info"><Loading small /> Loading more shorts…</p>}
           {moreError && <div className="shorts-more"><span role="alert">{moreError}</span><button type="button" className="action-button" onClick={loadMore}>Try again</button></div>}
         </div>}
     </section>

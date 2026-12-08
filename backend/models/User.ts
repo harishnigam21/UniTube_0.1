@@ -30,6 +30,10 @@ const userSchema = new mongoose.Schema(
       unique: true,
     },
     mobileno: { type: String, select: false },
+    emailVerifiedAt: Date,
+    phoneVerifiedAt: Date,
+    googleUid: { type: String, select: false, unique: true, sparse: true },
+    lastPhoneReset: { type: Number, select: false },
     password: {
       type: String,
       required: true,

@@ -6,11 +6,14 @@ import { createContext, useCallback, useContext, type ComponentProps, type Dispa
 
 export interface ScreenSize { width: number; height: number }
 export interface SidebarState { status: boolean; type: "type1" | "type2" }
+export type FeedbackTone = "error" | "success" | "info" | "warning";
+export type Notify = (message: string, tone?: FeedbackTone) => void;
+
 interface PageContext {
   screenSize: ScreenSize;
   setSidebarToggle: Dispatch<SetStateAction<SidebarState>>;
   setShowCategory: Dispatch<SetStateAction<boolean>>;
-  handleNewMessage: (message: string) => void;
+  handleNewMessage: Notify;
   creatorRevision: number;
 }
 

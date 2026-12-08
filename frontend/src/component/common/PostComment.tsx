@@ -1,3 +1,4 @@
+import type { Notify } from "@/navigation";
 import { mediaUrl } from "@/config";
 import ImageWithFallback from "./ImageWithFallback";
 /* eslint-disable no-unused-vars */
@@ -22,7 +23,7 @@ export default function PostComment({
   parent: string | null;
   setToggleReply: Dispatch<SetStateAction<boolean>>;
   setToggleReplies: Dispatch<SetStateAction<boolean>>;
-  handleNewMessage: (message: string) => void;
+  handleNewMessage: Notify;
 }) {
   const { loading, sendRequest } = useApi();
   const user = useSelector((store) => store.user.userInfo);
@@ -44,7 +45,7 @@ export default function PostComment({
           setToggleReplies(true);
           setCommentIpt("");
           setShowBtn(false);
-          handleNewMessage(data?.message);
+          handleNewMessage(data?.message, "success");
         }
       });
     } //TODO:handle for field with 0 length

@@ -4,7 +4,7 @@ export type ApiResult<T> =
 
 async function request<T>(path: string, options: RequestInit): Promise<ApiResult<T>> {
   try {
-    const authRoute = path === "login" || path === "logout" || path === "refresh";
+    const authRoute = ["login", "logout", "refresh", "google_login", "register", "forgot_password", "email_code"].includes(path);
     const response = await fetch(authRoute ? "/api/auth/" + path : "/api/backend/" + path, {
       ...options,
       credentials: "include",

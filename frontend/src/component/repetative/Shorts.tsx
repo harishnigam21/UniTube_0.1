@@ -1,3 +1,4 @@
+import type { Notify } from "@/navigation";
 import type { VideoSummary } from "@/types";
 import { stillThumbnailUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
@@ -11,7 +12,7 @@ import useApi from "../../hooks/Api";
 import { deleteSelectedChannelItem } from "../../store/Slices/channelSlice";
 import Loading from "../other/Loading";
 import UpdatePost from "../post/UpdatePost";
-const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt: VideoSummary; nature?: string; type?: string; handleNewMessage?: (message: string) => void }) {
+const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt: VideoSummary; nature?: string; type?: string; handleNewMessage?: Notify }) {
   const dispatch = useDispatch();
   const [showUpdate, setShowUpdate] = useState(false);
   const { loading, sendRequest } = useApi();
@@ -24,7 +25,7 @@ const Short = memo(function Short({ srt, nature, type, handleNewMessage }: { srt
         dispatch(
           deleteSelectedChannelItem({ id: data.data.id, type: data.data.type }),
         );
-        handleNewMessage?.(data?.message);
+        handleNewMessage?.(data?.message, "success");
       }
     });
   };

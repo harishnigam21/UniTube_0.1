@@ -129,7 +129,7 @@ export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
       active = false;
       setPendingJob(null);
       if (state === "completed") {
-        handleNewMessage("Video published.");
+        handleNewMessage("Video published.", "success");
         navigate(destination, { replace: true });
       } else {
         setShowInfo({ status: true, color: "red", message: "Video processing failed. Check the file and try again." });
@@ -196,7 +196,7 @@ export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
         setJobState("queued");
         setPendingJob({ id: result.data.jobId, ticket: result.data.ticket, destination });
       } else {
-        handleNewMessage(result.data.message);
+        handleNewMessage(result.data.message, "success");
         navigate(destination, { replace: true });
       }
     } catch (error) {
@@ -292,7 +292,7 @@ export default function CreatePost({ channel }: { channel: ChannelSummary[] }) {
         <footer className="workspace-panel upload-actions">
           <UploadProgress percent={progress} label="Post media" completionLabel="Publishing post" />
           <div>
-            {pendingJob && <p role="status">{jobState === "processing" ? "Processing video…" : "Video queued for processing…"}</p>}
+            {pendingJob && <p role="status" data-feedback="info">{jobState === "processing" ? "Processing video…" : "Video queued for processing…"}</p>}
             {showInfo.status && <p className="form-error" role="alert">{showInfo.message}</p>}
           </div>
           <Link href="/" className="solid-secondary">Cancel</Link>

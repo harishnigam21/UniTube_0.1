@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify } from "@/navigation";
 import RelativeTime from "@/component/common/RelativeTime";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
 import { creatorEventLabel, creatorEventLink, type CreatorEventKind } from "@/creatorDashboard";
@@ -44,7 +45,7 @@ function playChime(audio: AudioContext | null) {
   }
 }
 
-export function useNotificationInbox(accountId: string | undefined, subscriptionIds: string[], notify: (message: string) => void) {
+export function useNotificationInbox(accountId: string | undefined, subscriptionIds: string[], notify: Notify) {
   const [creatorRevision, setCreatorRevision] = useState(0);
   const [accountInbox, setInbox] = useState<{ owner: string; data: Inbox } | null>(null);
   const { sendRequest, error } = useApi();
@@ -148,7 +149,7 @@ export function useNotificationInbox(accountId: string | undefined, subscription
 
   async function markRead(selection: { id?: string; channelId?: string } = {}) {
     const result = await sendRequest("notifications/read", "PATCH", selection, {}, false);
-    if (!result.success) notify(result.error);
+    if (!result.success) notify(result.error, "error");
     else void refresh();
   }
 
@@ -182,8 +183,8 @@ export default function NotificationBell({ inbox, refresh, markRead, error }: Re
         <h2>Notifications</h2>
         {unread > 0 && <button type="button" onClick={() => void markRead()}>Mark all as read</button>}
       </div>
-      {error ? <p role="alert">{error}</p> : !inbox ? <p role="status">Loading notifications</p>
-        : !inbox.items.length ? <p>No notifications yet.</p>
+      {error ? <p role="alert">{error}</p> : !inbox ? <p role="status" data-feedback="info">Loading notifications</p>
+        : !inbox.items.length ? <p data-feedback="info">No notifications yet.</p>
         : <ul>{inbox.items.map((item) => {
           const activity = item.kind && item.kind !== "new_post" ? creatorEventLabel[item.kind] : null;
           return <li key={item._id}>

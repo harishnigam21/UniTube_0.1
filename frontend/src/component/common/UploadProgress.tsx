@@ -11,7 +11,7 @@ export default function UploadProgress({ percent, label, completionLabel }: Uplo
   return (
     <div className="media-upload-progress">
       <div className="media-upload-progress-caption">
-        <span role="status">{stage}</span>
+        <span role="status" data-feedback="info">{stage}</span>
         <span aria-hidden="true">{percent}%</span>
       </div>
       <div className="media-upload-track" role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
