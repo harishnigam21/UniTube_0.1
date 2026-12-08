@@ -2,13 +2,13 @@ import { VideoCardSkeleton } from "./PageSkeleton";
 
 export const homeFeaturedCount = 3;
 export const homeVideoLimit = 9;
-export const homeShortLimit = 4;
+export const homeShortLimit = 8;
 
 function HomeShortsSkeleton() {
   return <div className="home-shorts">
     <div className="feed-heading home-shorts-heading" aria-hidden="true"><span className="skeleton-heading skeleton-block" /></div>
     <div className="home-shorts-grid shorts-grid" aria-hidden="true">
-      {Array.from({ length: homeShortLimit }, (_, index) => <VideoCardSkeleton key={index} />)}
+      {Array.from({ length: 4 }, (_, index) => <VideoCardSkeleton key={index} />)}
     </div>
   </div>;
 }

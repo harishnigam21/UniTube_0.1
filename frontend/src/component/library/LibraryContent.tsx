@@ -104,8 +104,8 @@ export default function LibraryContent(props: Props) {
         <ListVideo size={22} aria-hidden="true" /><h2>{item.title}</h2><p>{item.count} {item.count === 1 ? "post" : "posts"}</p>
       </Link>)}
     </div> : <div className="feed-empty"><ListVideo size={30} /><h2>No playlists yet</h2></div>)
-      : props.data.items.length ? <div className="video-grid">
-        {props.data.items.map((video) => <div className="library-item" key={video._id}>
+      : props.data.items.length ? <div className="video-grid library-video-grid">
+        {props.data.items.map((video) => <div className="library-item" key={video._id} data-post-type={video.type}>
           <FeedCard video={video} inWatchLater={section === "watch-later"} actions={section === "videos" ? [
             { label: "Edit post", icon: <Pencil size={17} />, onClick: () => setEditing(video) },
             { label: "Delete post", icon: <Trash2 size={17} />, onClick: () => setConfirm(video) },
