@@ -1,4 +1,4 @@
-import { Captions, Maximize, Minimize, Pause, Play, RectangleHorizontal, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Captions, Maximize, Minimize, Pause, Play, RectangleHorizontal, RotateCcw, Settings, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { mediaUrl, stillThumbnailUrl } from "@/config";
 import Loading from "../other/Loading";
@@ -28,6 +28,7 @@ interface Props {
 }
 
 type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitExitFullscreen?: () => void };
+type LockableOrientation = ScreenOrientation & { lock?: (orientation: "landscape") => Promise<void> };
 const playbackSpeeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 function formatTime(time: number) {
@@ -50,9 +51,14 @@ export default function VideoPlayer({
   const video = useRef<FullscreenVideo>(null);
   const volumeGroup = useRef<HTMLDivElement>(null);
   const volumeButton = useRef<HTMLButtonElement>(null);
+  const settingsPanel = useRef<HTMLDivElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const orientationLock = useRef<ScreenOrientation | null>(null);
   const volumeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const volumeId = useId();
+  const settingsId = useId();
   const [volumeOpen, setVolumeOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const lastVolume = useRef(initialVolume || 1);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const activityTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -81,7 +87,15 @@ export default function VideoPlayer({
   useEffect(() => {
     const media = video.current;
     const target = getFullscreenTarget?.() ?? player.current;
-    const update = () => setFullscreen(document.fullscreenElement === target);
+    function releaseOrientation() {
+      orientationLock.current?.unlock();
+      orientationLock.current = null;
+    }
+    const update = () => {
+      const active = document.fullscreenElement === target;
+      setFullscreen(active);
+      if (!active) releaseOrientation();
+    };
     const startNative = () => setFullscreen(true);
     const endNative = () => setFullscreen(false);
     function updateCaptions() {
@@ -91,7 +105,7 @@ export default function VideoPlayer({
       setCaptionsOn(tracks.some((track) => track.mode === "showing"));
     }
 
-    setCanFullscreen(Boolean((document.fullscreenEnabled && target?.requestFullscreen) || (!short && media?.webkitEnterFullscreen)));
+    setCanFullscreen(Boolean((document.fullscreenEnabled && target?.requestFullscreen) || media?.webkitEnterFullscreen));
     update();
     updateCaptions();
     document.addEventListener("fullscreenchange", update);
@@ -108,6 +122,7 @@ export default function VideoPlayer({
       tracks?.removeEventListener("addtrack", updateCaptions);
       tracks?.removeEventListener("removetrack", updateCaptions);
       tracks?.removeEventListener("change", updateCaptions);
+      releaseOrientation();
       clearTimeout(clickTimer.current);
       clearTimeout(activityTimer.current);
     };
@@ -131,7 +146,11 @@ export default function VideoPlayer({
   }
 
   useOutsideClick({ container: volumeGroup, enabled: Boolean(short && volumeOpen), onOutside: () => closeVolume() });
+  useOutsideClick({ container: settingsPanel, trigger: settingsButton, enabled: settingsOpen, onOutside: () => setSettingsOpen(false) });
   useEffect(() => () => clearTimeout(volumeTimer.current), []);
+  useEffect(() => {
+    if (settingsOpen) settingsPanel.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [settingsOpen]);
 
   function showControls() {
     if (short) return;
@@ -161,13 +180,29 @@ export default function VideoPlayer({
 
   async function toggleFullscreen() {
     if (!canFullscreen) return;
+    setSettingsOpen(false);
+    closeVolume();
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (fullscreen) video.current?.webkitExitFullscreen?.();
       else {
         const target = getFullscreenTarget?.() ?? player.current;
-        if (document.fullscreenEnabled && target?.requestFullscreen) await target.requestFullscreen();
-        else if (!short) video.current?.webkitEnterFullscreen?.();
+        if (document.fullscreenEnabled && target?.requestFullscreen) {
+          await target.requestFullscreen();
+          const orientation = screen.orientation as LockableOrientation | undefined;
+          if (!short && window.matchMedia("(any-pointer: coarse)").matches &&
+              document.fullscreenElement === target && orientation?.lock) {
+            try {
+              await orientation.lock("landscape");
+              if (document.fullscreenElement === target) orientationLock.current = orientation;
+              else orientation.unlock();
+            } catch {
+              // Fullscreen remains usable when the browser declines the orientation lock.
+            }
+          }
+        } else {
+          video.current?.webkitEnterFullscreen?.();
+        }
       }
     } catch {
       setFullscreen(false);
@@ -225,10 +260,17 @@ export default function VideoPlayer({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (settingsOpen && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setSettingsOpen(false);
+      settingsButton.current?.focus();
+      return;
+    }
     const media = video.current;
     if (short || !media || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
     const target = event.target as HTMLElement;
-    if (target.closest("input, select, textarea, [contenteditable]")) return;
+    if (target.closest("input, select, textarea, [contenteditable], .media-settings-panel")) return;
 
     const key = event.key.toLowerCase();
     if (key === " " && target.closest("button, a")) return;
@@ -289,12 +331,17 @@ export default function VideoPlayer({
   const playText = playing ? "Pause" : video.current?.ended ? "Replay" : "Play";
   const fullscreenText = fullscreen ? "Exit fullscreen" : "Fullscreen";
   const volumeText = muted || volume === 0 ? "Unmute" : "Mute";
+  const qualityOptions = <>
+    <option value={-1}>{activeHeight ? "Auto (" + activeHeight + "p)" : "Auto"}</option>
+    {qualities.map(({ index, height }) => <option key={index} value={index}>{height}p</option>)}
+  </>;
+  const speedOptions = playbackSpeeds.map((rate) => <option key={rate} value={rate}>{rate}×</option>);
 
   return (
     <div ref={player} className={short ? "media-player media-player-short" : "media-player watch-player aspect-video"}
       style={short ? { "--short-video-ratio": videoRatio } as CSSProperties : undefined}
       tabIndex={short ? undefined : 0} role={short ? undefined : "group"} aria-label={short ? undefined : "Video player"}
-      data-controls={controlsVisible || !playing || buffering} onKeyDown={handleKeyDown}
+      data-controls={controlsVisible || !playing || buffering || settingsOpen} onKeyDown={handleKeyDown}
       onPointerMove={short ? undefined : showControls} onPointerDown={short ? undefined : showControls}>
       <video ref={video} src={streamURL ? undefined : originalURL}
         muted={muted} loop={short} autoPlay={short} playsInline preload={short ? "auto" : streamURL ? "none" : "metadata"}
@@ -347,6 +394,29 @@ export default function VideoPlayer({
           min={0} max={duration || 1} step="any" value={Math.min(time, duration)} disabled={!duration}
           onChange={(event) => seek(event.currentTarget.valueAsNumber)} />
       </div>}
+      {settingsOpen && <div ref={settingsPanel} id={settingsId} className="media-settings-panel" role="group" aria-label="Playback settings">
+        <header>
+          <strong>Playback settings</strong>
+          <button type="button" aria-label="Close playback settings" onClick={() => {
+            setSettingsOpen(false);
+            settingsButton.current?.focus();
+          }}><X size={18} /></button>
+        </header>
+        <label className="media-settings-volume">Volume
+          <input type="range" min={0} max={1} step={.05} value={muted ? 0 : volume}
+            aria-valuetext={Math.round((muted ? 0 : volume) * 100) + "%"}
+            onChange={(event) => changeVolume(event.currentTarget.valueAsNumber)} />
+        </label>
+        <label>Speed
+          <select value={speed} onChange={(event) => changeSpeed(Number(event.currentTarget.value))}>{speedOptions}</select>
+        </label>
+        <label>Quality
+          <select value={qualities.length ? quality : -1} disabled={!qualities.length}
+            onChange={(event) => changeQuality(Number(event.currentTarget.value))}>
+            {qualities.length ? qualityOptions : <option value={-1}>Default</option>}
+          </select>
+        </label>
+      </div>}
       <div className="media-controls">
         <button type="button" aria-label={playText} title={short ? playText : playText + " (K)"} onClick={togglePlayback}>
           {playing ? <Pause size={20} /> : playText === "Replay" ? <RotateCcw size={20} /> : <Play size={20} />}
@@ -382,19 +452,23 @@ export default function VideoPlayer({
           <div className="media-options">
             {hasCaptions && <button type="button" aria-label="Captions" aria-pressed={captionsOn} title="Captions (C)" onClick={toggleCaptions}><Captions size={20} /></button>}
             {qualities.length > 0 && (
-              <select className="media-speed" aria-label="Video quality" title="Video quality" value={quality}
+              <select className="media-speed media-desktop-option" aria-label="Video quality" title="Video quality" value={quality}
                 onChange={(event) => changeQuality(Number(event.currentTarget.value))}>
-                <option value={-1}>{activeHeight ? "Auto (" + activeHeight + "p)" : "Auto quality"}</option>
-                {qualities.map(({ index, height }) => <option key={index} value={index}>{height}p</option>)}
+                {qualityOptions}
               </select>
             )}
-            <select className="media-speed" aria-label="Playback speed" title="Playback speed" value={speed} onChange={(event) => changeSpeed(Number(event.currentTarget.value))}>
-              {playbackSpeeds.map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
+            <select className="media-speed media-desktop-option" aria-label="Playback speed" title="Playback speed" value={speed} onChange={(event) => changeSpeed(Number(event.currentTarget.value))}>
+              {speedOptions}
             </select>
             {onToggleTheater && <button type="button" className="media-theater" aria-label="Theater mode" aria-pressed={theater}
               title="Theater mode (T)" onClick={onToggleTheater}><RectangleHorizontal size={20} /></button>}
           </div>
         </>}
+        <button ref={settingsButton} type="button" className="media-settings-toggle" aria-label="Playback settings"
+          aria-expanded={settingsOpen} aria-controls={settingsOpen ? settingsId : undefined} onClick={() => {
+            closeVolume();
+            setSettingsOpen((current) => !current);
+          }}><Settings size={20} /></button>
         {canFullscreen && <button type="button" className="media-fullscreen" aria-label={fullscreenText}
           title={short ? fullscreenText : fullscreenText + " (F)"} onClick={toggleFullscreen}>
           {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}

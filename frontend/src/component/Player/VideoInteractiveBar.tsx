@@ -1,7 +1,7 @@
 import type { Notify } from "@/navigation";
 import Link from "next/link";
-import { useState } from "react";
-import { MessageCircle, UserCheck, UserPlus, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bookmark, MessageCircle, UserCheck, UserPlus, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { brand } from "@/brand";
 import { mediaUrl } from "@/config";
 import ImageWithFallback from "@/component/common/ImageWithFallback";
@@ -10,6 +10,7 @@ import { setChannelSubscription } from "@/store/Slices/userSlice";
 import useApi from "@/hooks/Api";
 import { millifyNum } from "../../utils/millify";
 import SavePost from "@/component/library/SavePost";
+import ActionMenu, { type MenuAction } from "@/component/common/ActionMenu";
 
 interface Props {
   channelid?: string;
@@ -33,6 +34,49 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
   const { loading, sendRequest } = useApi();
   const creator = channelName ?? brand.name + " creator";
   const channelHref = channelHandler ? "/channel/" + encodeURIComponent(channelHandler) : null;
+  const toolbar = useRef<HTMLDivElement>(null);
+  const sizingRow = useRef<HTMLDivElement>(null);
+  const [visibleActions, setVisibleActions] = useState(0);
+  const [stacked, setStacked] = useState(false);
+
+  useEffect(() => {
+    const row = toolbar.current;
+    const measure = sizingRow.current;
+    if (!row || !measure) return;
+
+    function update() {
+      if (!row || !measure) return;
+      const widths = Array.from(measure.children, (child) => child.getBoundingClientRect().width);
+      const menuWidth = widths.pop() ?? 0;
+      const creatorWidth = widths.shift() ?? 0;
+      const required = widths.splice(0, 2);
+      const gap = parseFloat(getComputedStyle(measure).columnGap) || 0;
+      const sectionGap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const actionsWidth = required.reduce((sum, width) => sum + width, 0) + gap;
+      const wrap = creatorWidth + sectionGap + actionsWidth + gap + menuWidth > row.clientWidth;
+      setStacked(wrap);
+      const minWidth = actionsWidth + (wrap ? 0 : creatorWidth + sectionGap);
+      const allWidth = widths.reduce((sum, width) => sum + width + gap, minWidth);
+      if (allWidth <= row.clientWidth) {
+        setVisibleActions(widths.length);
+        return;
+      }
+      let used = minWidth + gap + menuWidth;
+      let count = 0;
+      for (const width of widths) {
+        used += width + gap;
+        if (used > row.clientWidth) break;
+        count++;
+      }
+      setVisibleActions(count);
+    }
+
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    observer.observe(measure);
+    update();
+    return () => observer.disconnect();
+  }, [onOpenComments]);
 
   async function react(kind: "like" | "dislike") {
     if (loading) return;
@@ -79,20 +123,51 @@ export default function VideoInteractiveBar({ channelid, postid, channelPicture,
   );
 
   return (
-    <div className="watch-toolbar">
+    <div className="watch-toolbar" ref={toolbar} data-stacked={stacked}>
       <div className="watch-creator">
         <span className="avatar"><ImageWithFallback src={channelPicture && mediaUrl(channelPicture)} name={creator} /></span>
         <div className="watch-creator-name">
           {channelHref ? <Link href={channelHref}>{creator}</Link> : <strong>{creator}</strong>}
           <small>{millifyNum(subscription.count)} subscribers</small>
         </div>
-        {channelid && <button type="button" className={subscription.active ? "solid-secondary" : "solid-primary"} onClick={subscribe} aria-pressed={subscription.active} disabled={loading}>{subscription.active ? "Subscribed" : "Subscribe"}</button>}
       </div>
       <div className="watch-actions">
         <button type="button" className="solid-secondary" aria-label={"Like, " + reactions.likes + " likes"} aria-pressed={reactions.liked} disabled={loading} onClick={() => react("like")}><ThumbsUp size={17} /> {millifyNum(reactions.likes)}</button>
         <button type="button" className="solid-secondary" aria-label="Dislike" aria-pressed={reactions.disliked} disabled={loading} onClick={() => react("dislike")}><ThumbsDown size={17} /></button>
-        <button type="button" className="solid-secondary" onClick={share}><Share2 size={17} /> Share</button>
-        <SavePost key={postid} postId={postid} />
+        <SavePost key={postid} postId={postid} renderTrigger={(open) => {
+          const actions: Array<MenuAction & { text: string; className: string; showIcon: boolean; pressed?: boolean }> = [
+            ...(channelid ? [{
+              label: subscription.active ? "Unsubscribe" : "Subscribe",
+              text: subscription.active ? "Subscribed" : "Subscribe",
+              icon: subscription.active ? <UserCheck size={17} /> : <UserPlus size={17} />,
+              showIcon: false,
+              className: subscription.active ? "solid-secondary" : "solid-primary",
+              onClick: (): void => { void subscribe(); },
+              pressed: subscription.active,
+            }] : []),
+            { label: "Share", text: "Share", icon: <Share2 size={17} />, showIcon: true, className: "solid-secondary", onClick: () => void share() },
+            { label: "Save", text: "Save", icon: <Bookmark size={17} />, showIcon: true, className: "solid-secondary", onClick: open },
+          ];
+          return <>
+            {actions.slice(0, visibleActions).map((action) => (
+              <button type="button" key={action.label} className={action.className}
+                data-watch-subscribe={action.pressed !== undefined || undefined}
+                onClick={action.onClick} aria-pressed={action.pressed} disabled={action.pressed !== undefined && loading}>
+                {action.showIcon && action.icon} {action.text}
+              </button>
+            ))}
+            {visibleActions < actions.length && <div className="watch-actions-more">
+              <ActionMenu label="More video actions" placement="floating" actions={actions.slice(visibleActions)} />
+            </div>}
+            <div className="watch-toolbar-measure" ref={sizingRow} inert aria-hidden="true">
+              <span className="watch-creator-minimum" />
+              <span className="solid-secondary"><ThumbsUp size={17} /> {millifyNum(reactions.likes)}</span>
+              <span className="solid-secondary"><ThumbsDown size={17} /></span>
+              {actions.map((action) => <span key={action.label} className={action.className}>{action.showIcon && action.icon} {action.text}</span>)}
+              <span className="watch-action-menu-size" />
+            </div>
+          </>;
+        }} />
       </div>
     </div>
   );
